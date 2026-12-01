@@ -1,6 +1,7 @@
 # Frontend .gitignore
 node_modules/
 build/
+coverage/
 .env
 .env.local
 .env.development.local

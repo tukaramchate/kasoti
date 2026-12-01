@@ -38,6 +38,19 @@
 			<scope>test</scope>
 		</dependency>
 
+		<!-- In-memory database so tests run without PostgreSQL -->
+		<dependency>
+			<groupId>com.h2database</groupId>
+			<artifactId>h2</artifactId>
+			<scope>test</scope>
+		</dependency>
+
+		<dependency>
+			<groupId>org.springframework.security</groupId>
+			<artifactId>spring-security-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+
 		<!-- Security -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -73,7 +86,7 @@
 		<dependency>
 			<groupId>org.projectlombok</groupId>
 			<artifactId>lombok</artifactId>
-			<version>1.18.42</version> <!-- Edge version for Java 25 support -->
+			<version>1.18.42</version>
 			<optional>true</optional>
 		</dependency>
 
