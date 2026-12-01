@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+
 /**
  * Orchestrates proctoring sessions: reference face storage, AI frame analysis,
  * warning counting, violation logging, and session termination.
@@ -34,6 +35,7 @@ public class ProctoringService {
     private final ProctorViolationRepository violationRepo;
     private final UserRepository userRepo;
     private final QuizRepository quizRepo;
+    private final FileStorageService fileStorageService;
 
     /** Warning limit — override via PROCTOR_WARNING_LIMIT env var or application.properties */
     @Value("${proctor.warning.limit:3}")
@@ -49,7 +51,7 @@ public class ProctoringService {
 
     /**
      * Start a new proctoring session for a student/quiz combination.
-     * Stores the reference face image as BYTEA in PostgreSQL.
+     * Saves the reference face image to the local file system (not PostgreSQL BYTEA).
      * Idempotent: if a session already exists, returns the existing one.
      */
     @Transactional
@@ -61,13 +63,17 @@ public class ProctoringService {
             Quiz quiz = quizRepo.findById(quizId)
                     .orElseThrow(() -> new ResourceNotFoundException("Quiz", "id", quizId));
 
-            // Decode Base64 reference image to bytes
-            byte[] imageBytes = decodeBase64Image(referenceImageBase64);
+            // Save reference image to disk — store only the filename in the DB row
+            String refImagePath = fileStorageService.saveBase64Image(referenceImageBase64);
+            if (refImagePath == null) {
+                log.warn("Could not save reference image for userId={} quizId={} — face-match check will be skipped",
+                        userId, quizId);
+            }
 
             ProctorSession session = ProctorSession.builder()
                     .user(user)
                     .quiz(quiz)
-                    .referenceImage(imageBytes)
+                    .referenceImagePath(refImagePath)
                     .warningLimit(defaultWarningLimit)
                     .build();
 
@@ -79,6 +85,10 @@ public class ProctoringService {
     /**
      * Analyze a webcam frame. Calls the Python AI service (or logs client-side
      * violations directly). Increments warnings and returns the result.
+     *
+     * FAIL-SAFE: If the AI service is unreachable or crashes, we emit a SYSTEM_ERROR
+     * violation instead of silently treating it as OK. Teachers can observe these in
+     * the violation log. The exam is NOT auto-terminated on SYSTEM_ERROR alone.
      */
     @Transactional
     public ProctoringResultResponse analyzeFrame(Long userId, Long quizId,
@@ -93,17 +103,20 @@ public class ProctoringService {
         }
 
         String detectedViolation;
-        byte[] frameBytes = null;
+        String frameImagePath = null;
 
         // ── Client-side violations (TAB_SWITCH, FULLSCREEN_EXIT) ─────────────
         if (clientViolationType != null && !clientViolationType.isBlank()) {
             detectedViolation = clientViolationType;
         } else {
             // ── Call Python AI service ────────────────────────────────────────
-            detectedViolation = callAiService(imageBase64, session.getReferenceImage());
+            // Read reference image bytes from disk to send to Python AI
+            byte[] referenceBytes = fileStorageService.readImage(session.getReferenceImagePath());
+            detectedViolation = callAiService(imageBase64, referenceBytes);
+
             if (!"OK".equals(detectedViolation)) {
-                // Store the offending frame as BYTEA evidence
-                frameBytes = decodeBase64Image(imageBase64);
+                // Save the offending frame to disk as evidence
+                frameImagePath = fileStorageService.saveBase64Image(imageBase64);
             }
         }
 
@@ -120,9 +133,18 @@ public class ProctoringService {
                 .session(session)
                 .violationType(violationType)
                 .severity(severity)
-                .frameImage(frameBytes)
+                .frameImagePath(frameImagePath)
                 .build();
         violationRepo.save(violation);
+
+        // ── SYSTEM_ERROR does not count as a student warning ──────────────────
+        // We log it as HIGH severity for teacher review but do not penalize student.
+        if (violationType == ViolationType.SYSTEM_ERROR) {
+            log.error("AI service SYSTEM_ERROR: userId={} quizId={} — exam continues, teacher notified via violation log",
+                    userId, quizId);
+            sessionRepo.save(session);
+            return buildResponse(detectedViolation, session, false);
+        }
 
         // ── Increment warning count ───────────────────────────────────────────
         session.setWarningCount(session.getWarningCount() + 1);
@@ -178,7 +200,7 @@ public class ProctoringService {
                         .violationType(v.getViolationType())
                         .severity(v.getSeverity())
                         .occurredAt(v.getOccurredAt())
-                        .hasFrameImage(v.getFrameImage() != null)
+                        .hasFrameImage(v.getFrameImagePath() != null)
                         .build())
                 .collect(Collectors.toList());
     }
@@ -187,7 +209,11 @@ public class ProctoringService {
 
     /**
      * Call the Python AI service and return the violation type string.
-     * Falls back to "OK" on any communication error to avoid false positives.
+     *
+     * SECURITY FIX: Previously fell back to "OK" silently on any exception,
+     * allowing students to bypass proctoring if the AI service went down.
+     * Now returns "SYSTEM_ERROR" which is logged as a HIGH-severity violation
+     * visible to teachers, while NOT penalising the student's warning count.
      */
     @SuppressWarnings("unchecked")
     private String callAiService(String imageBase64, byte[] referenceImageBytes) {
@@ -195,7 +221,7 @@ public class ProctoringService {
             Map<String, Object> body = new HashMap<>();
             body.put("image", imageBase64);
 
-            // Re-encode stored BYTEA reference image back to Base64 for the AI service
+            // Re-encode reference image bytes back to Base64 for the AI service
             if (referenceImageBytes != null) {
                 body.put("referenceImage", Base64.getEncoder().encodeToString(referenceImageBytes));
             }
@@ -206,19 +232,13 @@ public class ProctoringService {
             if (response.getBody() != null) {
                 return String.valueOf(response.getBody().getOrDefault("result", "OK"));
             }
+            // Null body is unexpected — treat as system error
+            log.error("AI service returned null response body");
+            return "SYSTEM_ERROR";
         } catch (Exception e) {
-            log.error("AI service call failed (treating as OK to avoid false positive): {}", e.getMessage());
-        }
-        return "OK";
-    }
-
-    private byte[] decodeBase64Image(String base64) {
-        try {
-            String data = base64.contains(",") ? base64.split(",", 2)[1] : base64;
-            return Base64.getDecoder().decode(data);
-        } catch (Exception e) {
-            log.error("Base64 decode failed: {}", e.getMessage());
-            return null;
+            // Do NOT fall back to OK — surface the failure as SYSTEM_ERROR
+            log.error("AI service unreachable or failed: {} — recording SYSTEM_ERROR violation", e.getMessage());
+            return "SYSTEM_ERROR";
         }
     }
 
@@ -233,7 +253,8 @@ public class ProctoringService {
     private boolean isSevere(ViolationType type) {
         return type == ViolationType.PHONE_DETECTED
                 || type == ViolationType.FACE_MISMATCH
-                || type == ViolationType.MULTIPLE_PERSON;
+                || type == ViolationType.MULTIPLE_PERSON
+                || type == ViolationType.SYSTEM_ERROR; // AI failure is always HIGH severity
     }
 
     private ProctoringResultResponse buildResponse(String status, ProctorSession session, boolean terminated) {
@@ -247,7 +268,6 @@ public class ProctoringService {
     }
 
     private String buildMessage(String status, ProctorSession session) {
-        int remaining = session.getWarningLimit() - session.getWarningCount();
         return switch (status) {
             case "NO_FACE"         -> "No face detected. Warning " + session.getWarningCount() + "/" + session.getWarningLimit();
             case "MULTIPLE_PERSON" -> "Multiple persons detected! Warning " + session.getWarningCount() + "/" + session.getWarningLimit();
@@ -256,6 +276,7 @@ public class ProctoringService {
             case "TAB_SWITCH"      -> "Tab switching detected. Warning " + session.getWarningCount() + "/" + session.getWarningLimit();
             case "FULLSCREEN_EXIT" -> "Fullscreen exit detected. Warning " + session.getWarningCount() + "/" + session.getWarningLimit();
             case "EXAM_TERMINATED" -> "Exam terminated due to repeated violations.";
+            case "SYSTEM_ERROR"    -> "Proctoring system error — your exam continues. An alert has been sent to the teacher.";
             default                -> "OK";
         };
     }

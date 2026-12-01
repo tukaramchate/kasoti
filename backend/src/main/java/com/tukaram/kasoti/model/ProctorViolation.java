@@ -46,8 +46,6 @@ public class ProctorViolation {
     @Column(name = "occurred_at", updatable = false)
     private LocalDateTime occurredAt;
 
-    // ── Optional: store offending frame as BYTEA for evidence ─────────────────
-    @Lob
-    @Column(name = "frame_image", columnDefinition = "BYTEA")
-    private byte[] frameImage;
+    @Column(name = "frame_image_path")
+    private String frameImagePath;
 }

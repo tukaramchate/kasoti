@@ -352,12 +352,20 @@ const QuizData = () => {
   useEffect(() => {
     let timer;
     if (isTimerRunning && timeLeft > 0) {
-      timer = setInterval(() => setTimeLeft(prev => prev - 1), 1000);
+      timer = setInterval(() => {
+        if (startTime) {
+          const timeLimitSeconds = (quizDetails?.timeLimitMinutes || (quizDetails?.questions?.length || 0) * 1) * 60;
+          const elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+          setTimeLeft(Math.max(0, timeLimitSeconds - elapsedSeconds));
+        } else {
+          setTimeLeft(prev => prev - 1);
+        }
+      }, 1000);
     } else if (timeLeft === 0 && isTimerRunning && quizDetails) {
       handleSubmitQuiz(true); // auto-submit uses refs for latest state
     }
     return () => clearInterval(timer);
-  }, [isTimerRunning, timeLeft, quizDetails, handleSubmitQuiz]);
+  }, [isTimerRunning, timeLeft, quizDetails, handleSubmitQuiz, startTime]);
 
   // Warn before tab close / refresh during active quiz
   useEffect(() => {

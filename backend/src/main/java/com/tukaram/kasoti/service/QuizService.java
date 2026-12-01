@@ -523,7 +523,6 @@ public class QuizService {
             // Deduct for wrong selections
             questionMarks = (int) Math.round((correctSelected * 1.0 / totalCorrect) * qMarks)
                     - (int) Math.ceil(wrongSelected * qMarks * 0.25 / totalCorrect);
-            questionMarks = Math.max(0, questionMarks); // MSQ partial never goes negative
         } else {
             // Partial marking: proportional to correct selections
             questionMarks = (int) Math.round((correctSelected * 1.0 / totalCorrect) * qMarks);
