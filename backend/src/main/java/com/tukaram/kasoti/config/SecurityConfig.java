@@ -143,19 +143,19 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of(
+        configuration.setAllowedOriginPatterns(new java.util.ArrayList<>(List.of(
                 "http://localhost:3000",
                 "http://localhost:3001",
                 "http://127.0.0.1:3000",
                 "http://127.0.0.1:3001",
                 "http://localhost:5173",
-                "http://127.0.0.1:5173"));
+                "http://127.0.0.1:5173")));
 
         // Add any extra origins from environment variable
         String extraOrigins = System.getenv("CORS_ALLOWED_ORIGINS");
         if (extraOrigins != null && !extraOrigins.isBlank()) {
             for (String origin : extraOrigins.split(",")) {
-                configuration.addAllowedOrigin(origin.trim());
+                if (!origin.isBlank()) configuration.addAllowedOriginPattern(origin.trim());
             }
         }
 
