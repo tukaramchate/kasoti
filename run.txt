@@ -1,7 +1,0 @@
-ai
-.\venv\Scripts\python.exe app.py
-
-backend
-
-
-frontend
