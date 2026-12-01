@@ -14,3 +14,8 @@ Thumbs.db
 ### Environment ###
 .env
 *.log
+### Azure deployment secrets ###
+azure/.secrets.env
+
+### Personal notes / scratch ###
+run.txt

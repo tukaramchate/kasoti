@@ -9,5 +9,6 @@ public enum ViolationType {
     PHONE_DETECTED,   // Mobile phone visible in frame
     FACE_MISMATCH,    // Face doesn't match reference captured at exam start
     TAB_SWITCH,       // User switched to another browser tab
-    FULLSCREEN_EXIT   // User exited fullscreen (handled by FullScreenGuard too)
+    FULLSCREEN_EXIT,  // User exited fullscreen (handled by FullScreenGuard too)
+    SYSTEM_ERROR      // AI service or system failure
 }

@@ -28,3 +28,10 @@ target/
 ### OS ###
 .DS_Store
 Thumbs.db
+
+### Runtime data (proctoring images contain student faces) ###
+uploads/
+
+### Build / debug output ###
+compile_out.txt
+*.log

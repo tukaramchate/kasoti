@@ -45,8 +45,6 @@ public class ProctoringController {
                 request.getQuizId(),
                 request.getReferenceImageBase64());
 
-        // Do NOT return referenceImage bytes in API response (bandwidth + security)
-        session.setReferenceImage(null);
         return ResponseEntity.ok(session);
     }
 

@@ -60,7 +60,7 @@ public class AuthController {
         // SECURITY: Never expose token to client. In production, send via email.
         // Guard: only log when email exists — logging null would leak whether email is registered
         if (token != null) {
-            log.info("Password reset token generated for email: {}. Token (dev only): {}", request.getEmail(), token);
+            log.info("Password reset token generated for email: {}", request.getEmail());
         }
         return ResponseEntity.ok(Map.of(
                 "message", "If the email exists, a password reset link has been sent."));

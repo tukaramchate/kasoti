@@ -40,9 +40,8 @@ public class ProctorSession {
     private Quiz quiz;
 
     // ── Reference face image stored as BYTEA ──────────────────────────────────
-    @Lob
-    @Column(name = "reference_image", columnDefinition = "BYTEA")
-    private byte[] referenceImage;
+    @Column(name = "reference_image_path")
+    private String referenceImagePath;
 
     // ── Warning tracking ──────────────────────────────────────────────────────
     @Builder.Default
