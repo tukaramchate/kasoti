@@ -37,7 +37,7 @@ Proctoring: the frontend (`hooks/useProctoring.js`) sends a webcam frame every 5
 docker compose up --build
 
 # Tests
-bash scripts/test-all.sh            # or .\scripts	est-all.ps1
+bash scripts/test-all.sh            # or .\scripts\test-all.ps1
 
 # Or locally:
 cd backend  && ./mvnw spring-boot:run           # needs Postgres running
