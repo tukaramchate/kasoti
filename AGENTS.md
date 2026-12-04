@@ -1,0 +1,65 @@
+# AGENTS.md — Project context for AI assistants
+
+> Read this first. It is the single source of truth for any AI tool (Claude, Codex, Cursor, Copilot, Gemini…).
+> Keep it short and current. Deep details live in [DOCUMENTATION.md](DOCUMENTATION.md).
+
+## What this is
+**Kasoti** ("examination" in Marathi) — full-stack quiz platform.
+Teachers create/publish/grade quizzes; students take them (one attempt each) under AI proctoring; admins manage users and stats.
+Roles: `STUDENT`, `TEACHER`, `ADMIN`.
+
+## Architecture (3 services + DB)
+| Service | Tech | Port | Folder |
+|---|---|---|---|
+| Frontend SPA | React 18 (CRA / react-scripts), Tailwind, Axios, react-router 6, recharts, framer-motion | 3000 | `frontend/` |
+| Backend API | Java 21, Spring Boot 3.2.1, Spring Security + JWT (jjwt 0.12.3), JPA, Lombok, springdoc (Swagger) | 8080 | `backend/` |
+| AI proctor | Python Flask, OpenCV, MediaPipe, YOLOv8n (`yolov8n.pt`) | 5000 | `ai-proctor/` |
+| Database | PostgreSQL 15, db name `quiz-app` | 5432 | — |
+
+Flow: Browser → backend (`Authorization: Bearer <JWT>`) → Postgres.
+Proctoring: the frontend (`hooks/useProctoring.js`) sends a webcam frame every 5s to the **backend** `/api/proctoring/*` → `ProctoringService` calls the Flask `POST /detect` at `proctor.ai.url`. The frontend never calls Flask directly.
+
+## Key paths
+- Backend package: `backend/src/main/java/com/tukaram/kasoti/` → `config/ controller/ dto/ exception/ model/ repository/ security/ service/`
+- Backend config: `backend/src/main/resources/application.properties` + profiles `application-{dev,test,prod}.properties` (everything can be set with env vars)
+- Deployment: `azure/` (Bicep `main.bicep`, `deploy.sh`, README): Static Web Apps (frontend), Container Apps (backend + AI), PostgreSQL Flexible, Azure Files for uploads
+- Tests: backend `backend/src/test/java/com/tukaram/kasoti/` (controller/security/service), frontend `frontend/src/__tests__/`; runners in `scripts/` (`test-all`, `test-backend`, `test-frontend`, `.sh` and `.ps1`)
+- Frontend: `frontend/src/` → `api/index.js` (single Axios instance, all API calls), `context/` (auth), `hooks/` (`useProctoring`, `useFullScreen`), `components/`, `pages/<Page>/`
+- API docs: `backend/docs/FRONTEND_API_DOCUMENTATION.md`, Swagger UI when the backend runs
+- Seed script: `seed_quizzes.js`
+
+## Domain model
+`User`, `Quiz` (`QuizStatus` lifecycle), `Question` (`QuestionType`: MCQ, MSQ, TRUE_FALSE, DESCRIPTIVE), `QuizAttempt` (unique `user_id + quiz_id` = one attempt), `Answer` (`EvaluationStatus`: objective questions are graded automatically, descriptive ones by the teacher), `ProctorSession`, `ProctorViolation` (`ViolationType`, `ProctoringStatus`).
+
+## How to run
+```bash
+# DB + all services together
+docker compose up --build
+
+# Tests
+bash scripts/test-all.sh            # or .\scripts	est-all.ps1
+
+# Or locally:
+cd backend  && ./mvnw spring-boot:run           # needs Postgres running
+cd frontend && npm install && npm start          # proxies to :8080
+cd ai-proctor && .\venv\Scripts\python.exe app.py   # Windows venv
+```
+Env vars: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET` (≥256-bit), `JWT_EXPIRATION`, `SERVER_PORT`, `PROCTOR_AI_URL` (default `http://localhost:5000`), `PROCTOR_WARNING_LIMIT` (default 3), `CORS_ALLOWED_ORIGINS`.
+
+## Conventions
+- Backend: controller → service → repository. Use DTOs in `dto/` and never return entities. Throw the custom exceptions in `exception/` (handled by `GlobalExceptionHandler`). Put question-type validation in `QuestionValidator`.
+- Schema changes go through JPA entities only (`ddl-auto=update`; there are no migrations).
+- Security: keep the IDOR checks (users access only their own data), `@JsonIgnore` on passwords, CSV formula-injection escaping, rate limiting and login lockout.
+- Frontend: every HTTP call goes through `src/api/index.js`. On a 401 the client fires an `auth:expired` DOM event, which `AuthContext` handles. Pages are lazy-loaded. Use Tailwind for styling.
+- The quiz-taking flow uses `FullScreenGuard` and proctoring. Tab switches and fullscreen exits are reported as client violations, and the attempt ends once the warning limit is reached.
+- Working platform: Windows (PowerShell / Git Bash).
+
+## Gotchas
+- Do not commit `node_modules/`, `frontend/build/`, `frontend/coverage/`, `backend/target/`, `ai-proctor/venv/`, `backend/uploads/` (student webcam frames), or `.env` (only `.env.example` is committed). See `.gitignore`.
+- `docker-compose.yml` holds placeholder secrets. Never use them in production.
+
+## Current status / work log
+<!-- UPDATE THIS SECTION at the end of each work session (or ask the AI to). Newest first. -->
+- 2026-12-01 (PR #1): dev/test/prod profiles, Azure deployment, backend + frontend test suites, proctoring images stored on disk.
+- 2026-12: Docker + deployment configs added. AI proctoring integrated (backend ↔ Flask), quiz status management, fullscreen guard, analytics pages.
+- **Next / open tasks:** _(fill in: what you're working on now, known bugs, decisions pending)_

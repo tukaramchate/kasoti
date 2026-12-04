@@ -1,21 +1,57 @@
-# Root .gitignore
+# Root .gitignore (backend/, frontend/ and ai-proctor/ also have their own)
 
-### IDE ###
+### IDE / editors ###
 .idea/
 .vscode/
 *.iws
 *.iml
 *.ipr
+*.swp
+*~
 
 ### OS ###
 .DS_Store
 Thumbs.db
+desktop.ini
 
-### Environment ###
+### Environment / secrets ###
 .env
-*.log
+.env.*
+!.env.example
+*.pem
+*.key
 ### Azure deployment secrets ###
 azure/.secrets.env
 
 ### Personal notes / scratch ###
 run.txt
+
+### Logs & build output dumps ###
+*.log
+*_out.txt
+
+### Temp / scratch files ###
+tmp_*
+*.tmp
+*.bak
+
+### Frontend ###
+frontend/node_modules/
+frontend/build/
+frontend/coverage/
+
+### Backend ###
+backend/target/
+*.class
+# Runtime uploads, including student webcam frames from proctoring (private data)
+backend/uploads/
+
+### AI proctor (Python) ###
+ai-proctor/venv/
+__pycache__/
+*.py[cod]
+.venv/
+
+### Tool-generated folders ###
+.github/modernize/
+.claude/settings.local.json
