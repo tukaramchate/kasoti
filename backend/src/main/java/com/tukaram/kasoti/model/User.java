@@ -52,6 +52,16 @@ public class User {
     @Builder.Default
     private Role role = Role.STUDENT;
 
+    /**
+     * Bumped on every password change/reset. JWTs carry the version they were issued
+     * with, and JwtAuthFilter rejects tokens whose version no longer matches, so
+     * changing the password logs out every other session. Nullable so the column
+     * can be added to existing rows; null means 0.
+     */
+    @JsonIgnore
+    @Column(name = "token_version")
+    private Integer tokenVersion;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
@@ -59,6 +69,15 @@ public class User {
     @UpdateTimestamp
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    public int currentTokenVersion() {
+        return tokenVersion != null ? tokenVersion : 0;
+    }
+
+    /** Invalidate every JWT issued so far for this user. */
+    public void bumpTokenVersion() {
+        tokenVersion = currentTokenVersion() + 1;
+    }
 
     // Helper methods for role checking
     public boolean isAdmin() {

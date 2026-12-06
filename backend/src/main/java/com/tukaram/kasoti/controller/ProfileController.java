@@ -56,17 +56,22 @@ public class ProfileController {
                 request.getPhone()));
     }
 
-    @Operation(summary = "Change password", description = "Change the authenticated user's password")
-    @ApiResponse(responseCode = "200", description = "Password changed")
+    @Operation(summary = "Change password",
+            description = "Change the authenticated user's password. All other sessions are logged out; "
+                    + "the response contains a new token for this session.")
+    @ApiResponse(responseCode = "200", description = "Password changed; body has message and token")
     @PostMapping("/change-password")
     public ResponseEntity<Map<String, String>> changePassword(
             @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody ChangePasswordRequest request) {
-        authService.changePassword(
+        // Other sessions are logged out; the new token keeps this one signed in
+        String token = authService.changePassword(
                 principal.getUsername(),
                 request.getCurrentPassword(),
                 request.getNewPassword());
-        return ResponseEntity.ok(Map.of("message", "Password changed successfully"));
+        return ResponseEntity.ok(Map.of(
+                "message", "Password changed successfully",
+                "token", token));
     }
 
     @Operation(summary = "Get my attempts", description = "List all quiz attempts by the authenticated user")

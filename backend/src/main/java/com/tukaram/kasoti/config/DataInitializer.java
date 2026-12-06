@@ -9,6 +9,8 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -17,17 +19,27 @@ import java.util.List;
 /**
  * Database initialization configuration.
  * Creates default admin accounts if they don't exist.
- * Set ADMIN_PASSWORD environment variable to override the default password.
+ * Set the ADMIN_PASSWORD environment variable. In the prod profile it is required:
+ * the app refuses to start without it, so the dev default is never used in production.
  */
 @Configuration
 public class DataInitializer {
 
     private static final Logger log = LoggerFactory.getLogger(DataInitializer.class);
+    private static final String DEV_ADMIN_PASSWORD = "Admin@123";
 
     @Bean
-    CommandLineRunner initDatabase(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    CommandLineRunner initDatabase(UserRepository userRepository, PasswordEncoder passwordEncoder, Environment env) {
         return args -> {
-            String adminPassword = System.getenv().getOrDefault("ADMIN_PASSWORD", "Admin@123");
+            String adminPassword = System.getenv("ADMIN_PASSWORD");
+            if (adminPassword == null || adminPassword.isBlank()) {
+                if (env.acceptsProfiles(Profiles.of("prod"))) {
+                    throw new IllegalStateException("ADMIN_PASSWORD must be set in the prod profile");
+                }
+                adminPassword = DEV_ADMIN_PASSWORD;
+            } else if (DEV_ADMIN_PASSWORD.equals(adminPassword) && env.acceptsProfiles(Profiles.of("prod"))) {
+                throw new IllegalStateException("ADMIN_PASSWORD must not be the dev default in the prod profile");
+            }
 
             // Define admin accounts to create
             List<AdminAccount> adminAccounts = List.of(

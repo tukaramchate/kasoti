@@ -10,9 +10,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,7 +22,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
-@Slf4j
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
@@ -44,24 +43,24 @@ public class AuthController {
     @Operation(summary = "Login", description = "Authenticates user credentials and returns a JWT token")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Login successful"),
-            @ApiResponse(responseCode = "401", description = "Invalid credentials")
+            @ApiResponse(responseCode = "401", description = "Invalid credentials"),
+            @ApiResponse(responseCode = "423", description = "Too many failed attempts from this address; try later")
     })
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
-        return ResponseEntity.ok(authService.login(request));
+    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request,
+            HttpServletRequest httpRequest) {
+        // remoteAddr only (same as RateLimitFilter); behind a proxy, forward-headers-strategy sets it
+        return ResponseEntity.ok(authService.login(request, httpRequest.getRemoteAddr()));
     }
 
-    @Operation(summary = "Request password reset", description = "Generates a password reset token for the given email")
-    @ApiResponse(responseCode = "200", description = "Reset link sent if email exists")
+    @Operation(summary = "Request password reset",
+            description = "Emails a password reset token if the address belongs to an account. "
+                    + "The response is the same either way.")
+    @ApiResponse(responseCode = "200", description = "Reset email sent if the email exists")
     @PostMapping("/forgot-password")
     public ResponseEntity<Map<String, String>> forgotPassword(
             @Valid @RequestBody PasswordResetRequest request) {
-        String token = authService.forgotPassword(request.getEmail());
-        // SECURITY: Never expose token to client. In production, send via email.
-        // Guard: only log when email exists — logging null would leak whether email is registered
-        if (token != null) {
-            log.info("Password reset token generated for email: {}", request.getEmail());
-        }
+        authService.forgotPassword(request.getEmail());
         return ResponseEntity.ok(Map.of(
                 "message", "If the email exists, a password reset link has been sent."));
     }

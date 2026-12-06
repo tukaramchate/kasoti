@@ -37,10 +37,11 @@ POST /api/auth/register
   "username": "johndoe",
   "email": "john@example.com",
   "password": "Password@123",
-  "phone": 1234567890,
-  "role": "STUDENT"
+  "phone": 1234567890
 }
 ```
+
+> Self-registration always creates a `STUDENT`; a `role` field in the body is ignored. An admin assigns `TEACHER`/`ADMIN`. Usernames and emails are unique ignoring case, and emails are stored lower-cased.
 
 **Password Requirements:**
 - Minimum 8 characters
@@ -126,7 +127,7 @@ POST /api/auth/forgot-password
 }
 ```
 
-> 🔒 **Security:** The response is intentionally vague to prevent email enumeration. The reset token is logged server-side only and is never exposed in the HTTP response.
+> 🔒 **Security:** The response is the same whether or not the email exists. If it does, a reset token (valid 30 minutes, single use) is emailed to it; asking again replaces the earlier token. Email needs `SPRING_MAIL_HOST` etc. on the server; in the dev profile without SMTP the token is written to the backend log instead.
 
 ---
 
@@ -228,6 +229,8 @@ GET /api/public/quizzes/share/{shareCode}
 ```
 GET /api/quizzes/{id}/leaderboard
 ```
+
+Public, but only for quizzes that are `PUBLISHED` or `CLOSED`. A draft or unknown ID returns `404`.
 
 **Response:**
 ```json
@@ -341,7 +344,16 @@ The following rules apply to quiz submissions:
 GET /api/quizzes/my
 ```
 
-**Response:** Array of all quizzes created by the authenticated teacher
+**Response:** Array of `TeacherQuizDTO`: every quiz created by the authenticated teacher, with `status`, `shareCode`, `questionCount` and the questions **including the answer key** (`correctOption`, `correctOptions`, `modelAnswer`, `keywords`). Create, update, close and status change return the same shape.
+
+---
+
+### Get Quiz for Editing 🔒 (Teacher/Admin, owner only)
+```
+GET /api/quizzes/{id}/edit
+```
+
+**Response:** One `TeacherQuizDTO` (any status, with the answer key). `403` if you are not the creator or an admin. Used by the Edit Quiz page; `GET /api/quizzes/{id}` never includes answers.
 
 ---
 
@@ -617,9 +629,12 @@ POST /api/profile/change-password
 **Response:**
 ```json
 {
-  "message": "Password changed successfully"
+  "message": "Password changed successfully",
+  "token": "eyJhbGciOiJIUzI1NiJ9..."
 }
 ```
+
+> Changing (or resetting) the password invalidates every JWT issued before it. Replace the stored token with the one in this response to stay signed in.
 
 ---
 

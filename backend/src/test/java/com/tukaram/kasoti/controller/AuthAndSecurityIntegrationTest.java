@@ -114,12 +114,19 @@ class AuthAndSecurityIntegrationTest {
 
     @Test
     void cannotSelfRegisterAsAdmin() throws Exception {
-        assertThat(register(uniqueName(), "ADMIN").getResponse().getStatus()).isEqualTo(400);
+        // A role in the request is ignored: self-registration always creates a student
+        MvcResult reg = register(uniqueName(), "ADMIN");
+        assertThat(reg.getResponse().getStatus()).isEqualTo(201);
+        assertThat(json.readTree(reg.getResponse().getContentAsString()).at("/user/role").asText())
+                .isEqualTo("STUDENT");
     }
 
     @Test
     void cannotSelfRegisterAsTeacher() throws Exception {
-        assertThat(register(uniqueName(), "TEACHER").getResponse().getStatus()).isEqualTo(400);
+        MvcResult reg = register(uniqueName(), "TEACHER");
+        assertThat(reg.getResponse().getStatus()).isEqualTo(201);
+        assertThat(json.readTree(reg.getResponse().getContentAsString()).at("/user/role").asText())
+                .isEqualTo("STUDENT");
     }
 
     @Test
@@ -182,6 +189,7 @@ class AuthAndSecurityIntegrationTest {
     @Test
     void seededAdminCanLogin() throws Exception {
         // DataInitializer seeds "admin" with ADMIN_PASSWORD (default Admin@123)
+        // You can override the default password by setting the ADMIN_PASSWORD environment variable
         String password = System.getenv().getOrDefault("ADMIN_PASSWORD", "Admin@123");
         assertThat(login("admin", password)).isNotBlank();
     }

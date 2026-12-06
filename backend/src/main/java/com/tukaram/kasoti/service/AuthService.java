@@ -15,9 +15,13 @@ import com.tukaram.kasoti.security.JwtTokenProvider;
 import com.tukaram.kasoti.security.LoginAttemptService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Locale;
+import java.util.Optional;
 
 @Slf4j
 @Service
@@ -25,108 +29,88 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class AuthService {
 
+    /** Same message for unknown user and wrong password, so usernames can't be probed. */
+    static final String INVALID_CREDENTIALS = "Invalid username or password";
+    private static final String DUPLICATE_ACCOUNT = "Username or email already exists";
+
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
     private final LoginAttemptService loginAttemptService;
     private final PasswordResetService passwordResetService;
+    private final EmailService emailService;
+
+    /** BCrypt hash checked against when the user doesn't exist, so both cases take as long. */
+    private volatile String dummyPasswordHash;
 
     /**
-     * Register a new user with password hashing.
+     * Register a new student. Usernames and emails are unique ignoring case; emails are
+     * stored lower-cased. Teacher and admin accounts are only created by an admin.
      */
     @Transactional
     public AuthResponse register(RegisterRequest request) {
-        // Check if username already exists
-        if (userRepository.findByUsername(request.getUsername()).isPresent()) {
+        String email = normalizeEmail(request.getEmail());
+
+        if (userRepository.existsByUsernameIgnoreCase(request.getUsername())) {
             throw new BadRequestException("Username already exists");
         }
-
-        // Check if email already exists
-        if (userRepository.findByEmail(request.getEmail()).isPresent()) {
+        if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new BadRequestException("Email already exists");
         }
 
-        // Determine role - default STUDENT
-        // ADMIN and TEACHER cannot be self-registered; must be assigned by admin
-        Role role = request.getRole();
-        if (role == null) {
-            role = Role.STUDENT; // null check FIRST to avoid NPE on enum comparisons
-        }
-        if (role == Role.ADMIN) {
-            throw new BadRequestException("Admin accounts cannot be created through registration");
-        }
-        if (role == Role.TEACHER) {
-            throw new BadRequestException("Teacher accounts require admin approval. Register as a student and contact an administrator.");
+        User savedUser;
+        try {
+            // Flush now so a concurrent duplicate fails here (400) instead of at commit (500)
+            savedUser = userRepository.saveAndFlush(User.builder()
+                    .name(request.getName())
+                    .username(request.getUsername())
+                    .email(email)
+                    .password(passwordEncoder.encode(request.getPassword()))
+                    .phone(request.getPhone())
+                    .role(Role.STUDENT)
+                    .build());
+        } catch (DataIntegrityViolationException e) {
+            throw new BadRequestException(DUPLICATE_ACCOUNT);
         }
 
-        // Create new user with hashed password using builder
-        User savedUser = userRepository.save(User.builder()
-                .name(request.getName())
-                .username(request.getUsername())
-                .email(request.getEmail())
-                .password(passwordEncoder.encode(request.getPassword()))
-                .phone(request.getPhone())
-                .role(role)
-                .build());
-
-        // Generate JWT token
-        String token = jwtTokenProvider.generateToken(
-                savedUser.getUsername(),
-                savedUser.getId(),
-                savedUser.getRole());
-
-        return new AuthResponse(token, convertToDTO(savedUser), "Registration successful");
+        return new AuthResponse(issueToken(savedUser), convertToDTO(savedUser), "Registration successful");
     }
 
     /**
-     * Authenticate user and return JWT token.
+     * Authenticate and return a JWT. Failures are counted per (username, client IP);
+     * unknown usernames are treated exactly like wrong passwords.
      */
-    public AuthResponse login(LoginRequest request) {
+    public AuthResponse login(LoginRequest request, String clientIp) {
         String username = request.getUsername();
 
-        // Check if account is locked
-        if (loginAttemptService.isLocked(username)) {
-            long remainingMinutes = loginAttemptService.getRemainingLockTimeMinutes(username);
-            throw new AccountLockedException(remainingMinutes);
+        if (loginAttemptService.isLocked(username, clientIp)) {
+            throw new AccountLockedException(loginAttemptService.getRemainingLockTimeMinutes(username, clientIp));
         }
 
-        // Find user by username
-        User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> {
-                    loginAttemptService.loginFailed(username);
-                    return new UnauthorizedException("Invalid username or password");
-                });
+        Optional<User> user = userRepository.findByUsername(username);
+        // Always run one BCrypt check, so the response time doesn't reveal whether the user exists
+        String hash = user.map(User::getPassword).orElseGet(this::dummyPasswordHash);
+        boolean passwordMatches = passwordEncoder.matches(request.getPassword(), hash);
 
-        // Verify password
-        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            loginAttemptService.loginFailed(username);
-            int remaining = loginAttemptService.getRemainingAttempts(username);
-            if (remaining > 0) {
-                throw new UnauthorizedException(
-                        String.format("Invalid username or password. %d attempts remaining.", remaining));
-            } else {
+        if (user.isEmpty() || !passwordMatches) {
+            loginAttemptService.loginFailed(username, clientIp);
+            if (loginAttemptService.isLocked(username, clientIp)) {
                 throw new AccountLockedException(
-                        loginAttemptService.getRemainingLockTimeMinutes(username));
+                        loginAttemptService.getRemainingLockTimeMinutes(username, clientIp));
             }
+            throw new UnauthorizedException(INVALID_CREDENTIALS);
         }
 
-        // Login successful - reset attempts
-        loginAttemptService.loginSucceeded(username);
-
-        // Generate JWT token
-        String token = jwtTokenProvider.generateToken(
-                user.getUsername(),
-                user.getId(),
-                user.getRole());
-
-        return new AuthResponse(token, convertToDTO(user));
+        loginAttemptService.loginSucceeded(username, clientIp);
+        return new AuthResponse(issueToken(user.get()), convertToDTO(user.get()));
     }
 
     /**
-     * Change user password.
+     * Change the password. Every token issued before is invalidated; the returned
+     * token keeps the current session signed in.
      */
     @Transactional
-    public void changePassword(String username, String currentPassword, String newPassword) {
+    public String changePassword(String username, String currentPassword, String newPassword) {
         User user = findUserByUsername(username);
 
         if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
@@ -134,7 +118,10 @@ public class AuthService {
         }
 
         user.setPassword(passwordEncoder.encode(newPassword));
+        user.bumpTokenVersion();
         userRepository.save(user);
+        passwordResetService.invalidateAllForUser(user.getId());
+        return issueToken(user);
     }
 
     /**
@@ -155,50 +142,79 @@ public class AuthService {
             user.setName(name);
         }
 
-        if (email != null && !email.equals(user.getEmail())) {
-            if (userRepository.findByEmail(email).isPresent()) {
-                throw new BadRequestException("Email already exists");
+        if (email != null) {
+            String normalized = normalizeEmail(email);
+            if (!normalized.equalsIgnoreCase(user.getEmail())) {
+                if (userRepository.existsByEmailIgnoreCase(normalized)) {
+                    throw new BadRequestException("Email already exists");
+                }
+                user.setEmail(normalized);
             }
-            user.setEmail(email);
         }
 
         if (phone != null) {
             user.setPhone(phone);
         }
 
-        return convertToDTO(userRepository.save(user));
+        try {
+            return convertToDTO(userRepository.saveAndFlush(user));
+        } catch (DataIntegrityViolationException e) {
+            throw new BadRequestException("Email already exists");
+        }
     }
 
     /**
-     * Generate a password reset token for the given email.
-     * Returns the token (in production, send via email instead).
+     * Email a password reset token if the address belongs to an account.
+     * Says nothing either way, so registered emails can't be discovered.
      */
-    public String forgotPassword(String email) {
-        // Never reveal whether an email exists — return null silently if not found
-        return userRepository.findByEmail(email)
-                .map(user -> passwordResetService.generateResetToken(user.getEmail()))
-                .orElse(null);
+    @Transactional
+    public void forgotPassword(String email) {
+        userRepository.findFirstByEmailIgnoreCaseOrderByIdAsc(normalizeEmail(email))
+                .ifPresent(user -> {
+                    String token = passwordResetService.generateResetToken(user.getId());
+                    emailService.sendPasswordResetEmail(
+                            user.getEmail(), token, PasswordResetService.TOKEN_EXPIRY_MINUTES);
+                });
     }
 
     /**
-     * Reset password using a valid reset token.
+     * Reset the password with a token from the email. Logs out every session and
+     * clears any login lockout of the account.
      */
     @Transactional
     public void resetPassword(String token, String newPassword) {
-        String email = passwordResetService.validateToken(token);
-        if (email == null) {
-            throw new BadRequestException("Invalid or expired reset token");
-        }
+        Long userId = passwordResetService.validateToken(token)
+                .orElseThrow(() -> new BadRequestException("Invalid or expired reset token"));
 
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BadRequestException("Invalid or expired reset token"));
         user.setPassword(passwordEncoder.encode(newPassword));
+        user.bumpTokenVersion();
         userRepository.save(user);
 
-        passwordResetService.invalidateToken(token);
+        passwordResetService.invalidateAllForUser(userId);
+        loginAttemptService.clearForUsername(user.getUsername());
     }
 
     // ========== Helper Methods ==========
+
+    private String issueToken(User user) {
+        return jwtTokenProvider.generateToken(
+                user.getUsername(), user.getId(), user.getRole(), user.currentTokenVersion());
+    }
+
+    private String dummyPasswordHash() {
+        String hash = dummyPasswordHash;
+        if (hash == null) {
+            hash = passwordEncoder.encode("dummy-password-for-timing");
+            dummyPasswordHash = hash;
+        }
+        return hash;
+    }
+
+    private static String normalizeEmail(String email) {
+        return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
+    }
 
     private User findUserByUsername(String username) {
         return userRepository.findByUsername(username)

@@ -9,7 +9,8 @@ import com.tukaram.kasoti.dto.QuizDTO;
 import com.tukaram.kasoti.dto.QuizResultResponse;
 import com.tukaram.kasoti.dto.QuizSummaryDTO;
 import com.tukaram.kasoti.dto.SubmitQuizRequest;
-import com.tukaram.kasoti.model.Quiz;
+import com.tukaram.kasoti.dto.TeacherQuizDTO;
+import com.tukaram.kasoti.model.QuizStatus;
 import com.tukaram.kasoti.security.UserPrincipal;
 import com.tukaram.kasoti.service.EvaluationService;
 import com.tukaram.kasoti.service.ExportService;
@@ -22,6 +23,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -38,6 +40,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
@@ -66,28 +69,35 @@ public class QuizController {
         return ResponseEntity.ok(quizService.findQuizzes(search, category, difficulty, tags, page, size));
     }
 
-    @Operation(summary = "Get quiz by ID", description = "Returns full quiz details including questions")
+    @Operation(summary = "Get quiz by ID",
+            description = "Returns quiz details and questions without answers. Students only see available quizzes; "
+                    + "the owner and admins can also see drafts and closed quizzes.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Quiz found"),
-            @ApiResponse(responseCode = "404", description = "Quiz not found")
+            @ApiResponse(responseCode = "404", description = "Quiz not found or not available")
     })
     @GetMapping("/{id}")
-    public ResponseEntity<QuizDTO> getQuizById(@PathVariable Long id) {
-        return ResponseEntity.ok(quizService.getQuizByIdDTO(id));
+    public ResponseEntity<QuizDTO> getQuizById(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(quizService.getQuizByIdDTO(id, principal));
     }
 
     @Operation(summary = "Get quiz by share code", description = "Look up a quiz using its unique share code")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Quiz found"),
-            @ApiResponse(responseCode = "404", description = "Invalid share code")
+            @ApiResponse(responseCode = "404", description = "Invalid share code or quiz not available")
     })
     @GetMapping("/share/{shareCode}")
     public ResponseEntity<QuizDTO> getQuizByShareCode(@PathVariable String shareCode) {
         return ResponseEntity.ok(quizService.getQuizByShareCode(shareCode));
     }
 
-    @Operation(summary = "Get quiz leaderboard", description = "Returns ranked list of top scorers for a quiz")
-    @ApiResponse(responseCode = "200", description = "Leaderboard entries")
+    @Operation(summary = "Get quiz leaderboard", description = "Returns ranked list of top scorers for a published or closed quiz")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Leaderboard entries"),
+            @ApiResponse(responseCode = "404", description = "Quiz not found or still a draft")
+    })
     @GetMapping("/{id}/leaderboard")
     public ResponseEntity<List<LeaderboardEntryDTO>> getLeaderboard(@PathVariable Long id) {
         return ResponseEntity.ok(quizService.getQuizLeaderboard(id));
@@ -124,9 +134,23 @@ public class QuizController {
     @Operation(summary = "Get my quizzes", description = "Returns all quizzes created by the authenticated teacher")
     @ApiResponse(responseCode = "200", description = "List of teacher's quizzes")
     @GetMapping("/my")
-    public ResponseEntity<List<Quiz>> getMyQuizzes(
+    public ResponseEntity<List<TeacherQuizDTO>> getMyQuizzes(
             @AuthenticationPrincipal UserPrincipal principal) {
         return ResponseEntity.ok(quizService.getQuizzesByCreator(principal.getId()));
+    }
+
+    @Operation(summary = "Get quiz for editing",
+            description = "Returns the full quiz including status and answer key. Only the quiz creator or an admin.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Quiz with answer key"),
+            @ApiResponse(responseCode = "403", description = "Not the quiz creator"),
+            @ApiResponse(responseCode = "404", description = "Quiz not found")
+    })
+    @GetMapping("/{id}/edit")
+    public ResponseEntity<TeacherQuizDTO> getQuizForEdit(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(quizService.getQuizForOwner(id, principal));
     }
 
     @Operation(summary = "Create a quiz", description = "Create a new quiz with questions. Only TEACHER and ADMIN roles.")
@@ -135,7 +159,7 @@ public class QuizController {
             @ApiResponse(responseCode = "400", description = "Invalid quiz data")
     })
     @PostMapping
-    public ResponseEntity<Quiz> createQuiz(
+    public ResponseEntity<TeacherQuizDTO> createQuiz(
             @Valid @RequestBody CreateQuizRequest request,
             @AuthenticationPrincipal UserPrincipal principal) {
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -149,7 +173,7 @@ public class QuizController {
             @ApiResponse(responseCode = "404", description = "Quiz not found")
     })
     @PutMapping("/{id}")
-    public ResponseEntity<Quiz> updateQuiz(
+    public ResponseEntity<TeacherQuizDTO> updateQuiz(
             @PathVariable Long id,
             @Valid @RequestBody CreateQuizRequest request,
             @AuthenticationPrincipal UserPrincipal principal) {
@@ -183,19 +207,31 @@ public class QuizController {
     }
 
     @Operation(summary = "Close a quiz", description = "Close a published quiz so no more submissions are accepted")
-    @ApiResponse(responseCode = "200", description = "Quiz closed")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Quiz closed"),
+            @ApiResponse(responseCode = "400", description = "Quiz is not published"),
+            @ApiResponse(responseCode = "403", description = "Not the quiz creator")
+    })
     @PostMapping("/{id}/close")
-    public ResponseEntity<Quiz> closeQuiz(
+    public ResponseEntity<TeacherQuizDTO> closeQuiz(
             @PathVariable Long id,
             @AuthenticationPrincipal UserPrincipal principal) {
         return ResponseEntity.ok(quizService.closeQuiz(id, principal));
     }
 
-    @Operation(summary = "Update quiz status", description = "Update the status of a quiz")
+    @Operation(summary = "Update quiz status",
+            description = "Move a quiz between DRAFT, PUBLISHED and CLOSED. Publishing needs at least one question; "
+                    + "only a published quiz can be closed; a quiz can go back to DRAFT only if nobody has attempted it.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Status updated"),
+            @ApiResponse(responseCode = "400", description = "Transition not allowed"),
+            @ApiResponse(responseCode = "403", description = "Not the quiz creator"),
+            @ApiResponse(responseCode = "404", description = "Quiz not found")
+    })
     @PutMapping("/{id}/status")
-    public ResponseEntity<Quiz> updateQuizStatus(
+    public ResponseEntity<TeacherQuizDTO> updateQuizStatus(
             @PathVariable Long id,
-            @RequestParam com.tukaram.kasoti.model.QuizStatus status,
+            @RequestParam QuizStatus status,
             @AuthenticationPrincipal UserPrincipal principal) {
         return ResponseEntity.ok(quizService.updateQuizStatus(id, status, principal));
     }
@@ -224,8 +260,8 @@ public class QuizController {
         String jsonContent = exportService.exportQuizAsJson(id, principal);
 
         HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setContentDispositionFormData("attachment", "quiz-" + id + ".json");
+        headers.setContentType(new MediaType(MediaType.APPLICATION_JSON, StandardCharsets.UTF_8));
+        headers.setContentDisposition(attachment("quiz-" + id + ".json"));
 
         return ResponseEntity.ok()
                 .headers(headers)
@@ -244,8 +280,8 @@ public class QuizController {
         String csvContent = exportService.exportAttemptsAsCsv(id, principal);
 
         HttpHeaders headers = new HttpHeaders();
-        headers.set(HttpHeaders.CONTENT_TYPE, "text/csv");
-        headers.setContentDispositionFormData("attachment", "quiz-" + id + "-attempts.csv");
+        headers.setContentType(new MediaType("text", "csv", StandardCharsets.UTF_8));
+        headers.setContentDisposition(attachment("quiz-" + id + "-attempts.csv"));
 
         return ResponseEntity.ok()
                 .headers(headers)
@@ -277,4 +313,7 @@ public class QuizController {
                 answerId, request.getMarks(), request.getComment(), principal));
     }
 
+    private static ContentDisposition attachment(String filename) {
+        return ContentDisposition.attachment().filename(filename, StandardCharsets.UTF_8).build();
+    }
 }

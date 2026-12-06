@@ -30,7 +30,7 @@ const Register = () => {
     try {
       const response = await authAPI.register({
         name: formData.fullName, username: formData.username, email: formData.email,
-        phone: formData.phone || null, password: formData.password, role: "STUDENT",
+        phone: formData.phone || null, password: formData.password,
       });
       if (response.data?.token) {
         setUser({ token: response.data.token, user: response.data.user });

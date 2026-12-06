@@ -83,7 +83,11 @@ const Profile = () => {
         if (newPassword !== confirmPassword) { toast.error("Passwords do not match"); return; }
         setChangingPassword(true);
         try {
-            await profileAPI.changePassword(currentPassword, newPassword);
+            const response = await profileAPI.changePassword(currentPassword, newPassword);
+            // The old token stops working after a password change; keep this session with the new one
+            if (response.data?.token) {
+                setUser((prev) => ({ ...prev, token: response.data.token }));
+            }
             toast.success("Password changed successfully");
             setShowPasswordForm(false);
             setCurrentPassword(""); setNewPassword(""); setConfirmPassword("");
