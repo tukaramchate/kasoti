@@ -25,6 +25,9 @@ param acrName string
 @description('Image tag to deploy')
 param imageTag string = 'latest'
 
+@description('Max AI proctor replicas. Each replica (2 vCPU, 2 gunicorn workers) serves roughly 10-30 students sending a frame every 5s. Confirm with a load test.')
+param aiMaxReplicas int = 5
+
 @description('PostgreSQL admin user name')
 param dbAdminUser string = 'kasotiadmin'
 
@@ -42,6 +45,36 @@ param adminPassword string
 
 @description('Extra CORS origins (comma separated), e.g. a custom domain')
 param extraCorsOrigins string = ''
+
+// ---------- Email (password reset). Leave mailHost empty to disable email. ----------
+@description('SMTP host, e.g. smtp.sendgrid.net, smtp.gmail.com. Empty = no emails are sent.')
+param mailHost string = ''
+
+@description('SMTP port (587 = STARTTLS)')
+param mailPort string = '587'
+
+@description('SMTP user name')
+param mailUsername string = ''
+
+@secure()
+@description('SMTP password or API key')
+param mailPassword string = ''
+
+@description('Sender address for emails, e.g. no-reply@yourdomain.com')
+param mailFrom string = ''
+
+var mailEnabled = !empty(mailHost)
+var mailSecrets = mailEnabled && !empty(mailPassword) ? [
+  { name: 'mail-password', value: mailPassword }
+] : []
+var mailEnv = mailEnabled ? concat([
+  { name: 'SPRING_MAIL_HOST', value: mailHost }
+  { name: 'SPRING_MAIL_PORT', value: mailPort }
+  { name: 'SPRING_MAIL_USERNAME', value: mailUsername }
+  { name: 'MAIL_FROM', value: mailFrom }
+], empty(mailPassword) ? [] : [
+  { name: 'SPRING_MAIL_PASSWORD', secretRef: 'mail-password' }
+]) : []
 
 var suffix = uniqueString(resourceGroup().id)
 var dbName = 'quiz-app'
@@ -183,6 +216,10 @@ resource aiApp 'Microsoft.App/containerApps@2023-05-01' = {
           name: 'ai-proctor'
           image: '${acr.properties.loginServer}/kasoti-ai:${imageTag}'
           resources: { cpu: json('2.0'), memory: '4Gi' }
+          env: [
+            // One sync worker per vCPU: inference is CPU-bound
+            { name: 'GUNICORN_WORKERS', value: '2' }
+          ]
           probes: [
             {
               type: 'Liveness'
@@ -193,7 +230,18 @@ resource aiApp 'Microsoft.App/containerApps@2023-05-01' = {
           ]
         }
       ]
-      scale: { minReplicas: 1, maxReplicas: 2 }
+      scale: {
+        minReplicas: 1
+        maxReplicas: aiMaxReplicas
+        rules: [
+          {
+            // Default HTTP rule is 10 concurrent requests per replica, far more than
+            // 2 workers can process. Scale out before requests queue up.
+            name: 'http-concurrency'
+            http: { metadata: { concurrentRequests: '4' } }
+          }
+        ]
+      }
     }
   }
 }
@@ -224,12 +272,12 @@ resource backendApp 'Microsoft.App/containerApps@2023-05-01' = {
         transport: 'auto'
         allowInsecure: false
       }
-      secrets: [
+      secrets: concat([
         { name: 'acr-password', value: acr.listCredentials().passwords[0].value }
         { name: 'db-password', value: dbAdminPassword }
         { name: 'jwt-secret', value: jwtSecret }
         { name: 'admin-password', value: adminPassword }
-      ]
+      ], mailSecrets)
       registries: registryConfig
     }
     template: {
@@ -238,7 +286,7 @@ resource backendApp 'Microsoft.App/containerApps@2023-05-01' = {
           name: 'backend'
           image: '${acr.properties.loginServer}/kasoti-backend:${imageTag}'
           resources: { cpu: json('1.0'), memory: '2Gi' }
-          env: [
+          env: concat([
             { name: 'SPRING_PROFILES_ACTIVE', value: 'prod' }
             { name: 'SERVER_PORT', value: '8080' }
             { name: 'DB_URL', value: 'jdbc:postgresql://${pg.properties.fullyQualifiedDomainName}:5432/${dbName}?sslmode=require' }
@@ -249,7 +297,7 @@ resource backendApp 'Microsoft.App/containerApps@2023-05-01' = {
             { name: 'PROCTOR_AI_URL', value: 'https://${aiApp.properties.configuration.ingress.fqdn}' }
             { name: 'CORS_ALLOWED_ORIGINS', value: corsOrigins }
             { name: 'FILE_UPLOAD_DIR', value: '/app/uploads/proctoring' }
-          ]
+          ], mailEnv)
           volumeMounts: [
             { volumeName: 'uploads', mountPath: '/app/uploads' }
           ]

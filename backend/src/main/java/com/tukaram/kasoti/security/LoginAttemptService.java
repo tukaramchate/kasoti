@@ -1,106 +1,108 @@
 package com.tukaram.kasoti.security;
 
+import com.tukaram.kasoti.model.LoginAttempt;
+import com.tukaram.kasoti.repository.LoginAttemptRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.Locale;
 
 /**
- * Tracks failed login attempts and implements account lockout.
- * Locks accounts after 5 failed attempts for 15 minutes.
+ * Tracks failed logins and locks out after {@value #MAX_ATTEMPTS} failures for
+ * {@value #LOCK_TIME_MINUTES} minutes.
+ *
+ * <p>Counters are per (username, client IP), so someone guessing a password from one
+ * address locks out only that address, not the real user. Brute force from many
+ * addresses is limited by {@link RateLimitFilter}.
+ *
+ * <p>State lives in the database so it survives restarts and is shared by all replicas.
+ * Every method runs in its own transaction: the caller's login transaction is read-only
+ * and is rolled back when the login fails, which would otherwise discard the counter.
  */
+@Slf4j
 @Component
+@RequiredArgsConstructor
+@Transactional(propagation = Propagation.REQUIRES_NEW)
 public class LoginAttemptService {
 
-    private static final int MAX_ATTEMPTS = 5;
-    private static final long LOCK_TIME_MINUTES = 15;
-    private static final long LOCK_TIME_MS = LOCK_TIME_MINUTES * 60 * 1000;
+    static final int MAX_ATTEMPTS = 5;
+    static final long LOCK_TIME_MINUTES = 15;
+    private static final Duration LOCK_TIME = Duration.ofMinutes(LOCK_TIME_MINUTES);
 
-    // Map of username -> LoginAttemptInfo
-    private final Map<String, LoginAttemptInfo> attempts = new ConcurrentHashMap<>();
+    private final LoginAttemptRepository loginAttemptRepository;
 
-    /**
-     * Record a failed login attempt for a username.
-     */
-    public void loginFailed(String username) {
-        LoginAttemptInfo info = attempts.computeIfAbsent(username, k -> new LoginAttemptInfo());
-        info.incrementAttempts();
+    /** Record a failed login. */
+    public void loginFailed(String username, String clientIp) {
+        String key = key(username, clientIp);
+        LocalDateTime now = LocalDateTime.now();
+        LoginAttempt attempt = loginAttemptRepository.findById(key)
+                .filter(a -> !isExpired(a, now))
+                .orElseGet(() -> LoginAttempt.builder()
+                        .attemptKey(key)
+                        .username(normalize(username))
+                        .failedAttempts(0)
+                        .build());
+        attempt.setFailedAttempts(attempt.getFailedAttempts() + 1);
+        attempt.setLastFailedAt(now);
+        loginAttemptRepository.save(attempt);
     }
 
-    /**
-     * Record a successful login - resets the attempt counter.
-     */
-    public void loginSucceeded(String username) {
-        attempts.remove(username);
+    /** Record a successful login: resets the counter. */
+    public void loginSucceeded(String username, String clientIp) {
+        loginAttemptRepository.deleteById(key(username, clientIp));
     }
 
-    /**
-     * Check if the account is currently locked.
-     */
-    public boolean isLocked(String username) {
-        LoginAttemptInfo info = attempts.get(username);
-        if (info == null) {
-            return false;
-        }
-
-        // Check if lock has expired
-        if (info.isLockExpired()) {
-            attempts.remove(username);
-            return false;
-        }
-
-        return info.getAttempts() >= MAX_ATTEMPTS;
+    /** Clear every lockout for a username, from any IP (after a password reset). */
+    public void clearForUsername(String username) {
+        loginAttemptRepository.deleteAllByUsername(normalize(username));
     }
 
-    /**
-     * Get remaining attempts before lockout.
-     */
-    public int getRemainingAttempts(String username) {
-        LoginAttemptInfo info = attempts.get(username);
-        if (info == null) {
-            return MAX_ATTEMPTS;
-        }
-        return Math.max(0, MAX_ATTEMPTS - info.getAttempts());
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    public boolean isLocked(String username, String clientIp) {
+        return loginAttemptRepository.findById(key(username, clientIp))
+                .filter(a -> !isExpired(a, LocalDateTime.now()))
+                .map(a -> a.getFailedAttempts() >= MAX_ATTEMPTS)
+                .orElse(false);
     }
 
-    /**
-     * Get remaining lockout time in minutes.
-     */
-    public long getRemainingLockTimeMinutes(String username) {
-        LoginAttemptInfo info = attempts.get(username);
-        if (info == null || !isLocked(username)) {
-            return 0;
-        }
-        long elapsed = System.currentTimeMillis() - info.getLastAttemptTime();
-        long remaining = LOCK_TIME_MS - elapsed;
-        return Math.max(0, remaining / (60 * 1000));
+    /** Minutes until the lock ends, rounded up (at least 1 while locked). */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    public long getRemainingLockTimeMinutes(String username, String clientIp) {
+        return loginAttemptRepository.findById(key(username, clientIp))
+                .filter(a -> a.getFailedAttempts() >= MAX_ATTEMPTS)
+                .map(a -> Duration.between(LocalDateTime.now(), a.getLastFailedAt().plus(LOCK_TIME)))
+                .filter(d -> !d.isNegative() && !d.isZero())
+                .map(d -> Math.max(1, (d.toSeconds() + 59) / 60))
+                .orElse(0L);
     }
 
-    /**
-     * Inner class to track login attempt information.
-     */
-    private static class LoginAttemptInfo {
-        private int attempts = 0;
-        private long lastAttemptTime = 0;
-
-        public void incrementAttempts() {
-            this.attempts++;
-            this.lastAttemptTime = System.currentTimeMillis();
+    /** Remove counters that can no longer cause a lock (hourly). */
+    @Scheduled(fixedRate = 3_600_000)
+    public void cleanUp() {
+        int removed = loginAttemptRepository.deleteOlderThan(LocalDateTime.now().minus(LOCK_TIME));
+        if (removed > 0) {
+            log.debug("Removed {} stale login attempt records", removed);
         }
+    }
 
-        public int getAttempts() {
-            return attempts;
-        }
+    private boolean isExpired(LoginAttempt attempt, LocalDateTime now) {
+        return attempt.getLastFailedAt().plus(LOCK_TIME).isBefore(now);
+    }
 
-        public long getLastAttemptTime() {
-            return lastAttemptTime;
-        }
+    private String key(String username, String clientIp) {
+        String user = username == null ? "" : username.toLowerCase(Locale.ROOT);
+        return Hashing.sha256Hex(user + "|" + (clientIp == null ? "" : clientIp));
+    }
 
-        public boolean isLockExpired() {
-            if (attempts < MAX_ATTEMPTS) {
-                return false;
-            }
-            return System.currentTimeMillis() - lastAttemptTime > LOCK_TIME_MS;
-        }
+    /** Lower-cased and cut to the column size; only used to find a user's rows. */
+    private static String normalize(String username) {
+        String user = username == null ? "" : username.toLowerCase(Locale.ROOT);
+        return user.length() > 100 ? user.substring(0, 100) : user;
     }
 }

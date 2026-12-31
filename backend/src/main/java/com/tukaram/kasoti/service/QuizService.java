@@ -135,13 +135,60 @@ public class QuizService {
     }
 
     /**
-     * Get quiz by ID as DTO (for students - no correct answers).
-     * Checks availability — students cannot view unpublished or expired quizzes.
+     * Convert Quiz entity to TeacherQuizDTO (full quiz including the answer key).
+     * Only for the quiz owner or an admin. Questions keep their stored order.
      */
-    public QuizDTO getQuizByIdDTO(Long id) {
+    private TeacherQuizDTO convertToTeacherDTO(Quiz quiz) {
+        List<Question> questionList = quiz.getQuestions() != null ? quiz.getQuestions() : List.of();
+        List<TeacherQuestionDTO> questionDTOs = questionList.stream()
+                .map(q -> TeacherQuestionDTO.builder()
+                        .id(q.getId())
+                        .text(q.getText())
+                        .questionType(q.getQuestionType() != null ? q.getQuestionType() : QuestionType.MCQ)
+                        .options(q.getOptions() != null ? new ArrayList<>(q.getOptions()) : null)
+                        .correctOption(q.getCorrectOption())
+                        .correctOptions(q.getCorrectOptions() != null ? new ArrayList<>(q.getCorrectOptions()) : null)
+                        .modelAnswer(q.getModelAnswer())
+                        .keywords(q.getKeywords())
+                        .marks(q.getMarks())
+                        .build())
+                .toList();
+
+        return TeacherQuizDTO.builder()
+                .id(quiz.getId())
+                .title(quiz.getTitle())
+                .description(quiz.getDescription())
+                .username(quiz.getCreatedBy() != null ? quiz.getCreatedBy().getUsername() : null)
+                .category(quiz.getCategory())
+                .difficulty(quiz.getDifficulty())
+                .tags(quiz.getTags())
+                .status(quiz.getStatus())
+                .shareCode(quiz.getShareCode())
+                .timeLimitMinutes(quiz.getTimeLimitMinutes())
+                .passPercentage(quiz.getPassPercentage())
+                .negativeMarking(quiz.getNegativeMarking())
+                .shuffleQuestions(quiz.getShuffleQuestions())
+                .shuffleOptions(quiz.getShuffleOptions())
+                .fullScreenRequired(quiz.getFullScreenRequired())
+                .startTime(quiz.getStartTime())
+                .endTime(quiz.getEndTime())
+                .createdAt(quiz.getCreatedAt())
+                .updatedAt(quiz.getUpdatedAt())
+                .totalMarks(quiz.getTotalMarks())
+                .questionCount(questionDTOs.size())
+                .questions(questionDTOs)
+                .build();
+    }
+
+    /**
+     * Get quiz by ID as DTO (for students - no correct answers).
+     * Students cannot view unpublished or expired quizzes. The owner and admins
+     * can always view it (e.g. to preview a draft), so pass the principal if any.
+     */
+    public QuizDTO getQuizByIdDTO(Long id, UserPrincipal principal) {
         Quiz quiz = getQuizById(id);
-        if (!quiz.isAvailable()) {
-            throw new BadRequestException("This quiz is not currently available");
+        if (!quiz.isAvailable() && !isOwnerOrAdmin(quiz, principal)) {
+            throw unavailable();
         }
         return convertToDTO(quiz);
     }
@@ -154,10 +201,19 @@ public class QuizService {
                 .orElseThrow(() -> new ResourceNotFoundException("Quiz", "shareCode", shareCode));
 
         if (!quiz.isAvailable()) {
-            throw new BadRequestException("This quiz is not currently available");
+            throw unavailable();
         }
 
         return convertToDTO(quiz);
+    }
+
+    /**
+     * Get the full quiz with its answer key, for the owner or an admin (edit page).
+     */
+    public TeacherQuizDTO getQuizForOwner(Long id, UserPrincipal principal) {
+        Quiz quiz = getQuizById(id);
+        validateOwnership(quiz, principal, "view");
+        return convertToTeacherDTO(quiz);
     }
 
     // ========== Pagination Methods (Lightweight - No Questions) ==========
@@ -207,12 +263,14 @@ public class QuizService {
                 .orElseThrow(() -> new ResourceNotFoundException("Quiz", "id", id));
     }
 
-    public List<Quiz> getQuizzesByCreator(Long creatorId) {
-        return quizRepository.findByCreatedById(creatorId);
+    public List<TeacherQuizDTO> getQuizzesByCreator(Long creatorId) {
+        return quizRepository.findByCreatedById(creatorId).stream()
+                .map(this::convertToTeacherDTO)
+                .toList();
     }
 
     @Transactional
-    public Quiz createQuiz(CreateQuizRequest request, UserPrincipal principal) {
+    public TeacherQuizDTO createQuiz(CreateQuizRequest request, UserPrincipal principal) {
         if (!principal.isTeacherOrAdmin()) {
             throw new ForbiddenException("Only teachers and admins can create quizzes");
         }
@@ -227,11 +285,11 @@ public class QuizService {
         quiz.setCreatedBy(creator);
         quiz.setStatus(QuizStatus.DRAFT);
         quiz.setShareCode(null); // Share code generated on publish
-        return quizRepository.save(quiz);
+        return convertToTeacherDTO(quizRepository.save(quiz));
     }
 
     @Transactional
-    public Quiz updateQuiz(Long id, CreateQuizRequest request, UserPrincipal principal) {
+    public TeacherQuizDTO updateQuiz(Long id, CreateQuizRequest request, UserPrincipal principal) {
         Quiz quiz = getQuizById(id);
         validateOwnership(quiz, principal, "update");
 
@@ -266,7 +324,7 @@ public class QuizService {
             quiz.getQuestions().addAll(quizDetails.getQuestions());
         }
 
-        return quizRepository.save(quiz);
+        return convertToTeacherDTO(quizRepository.save(quiz));
     }
 
     @Transactional
@@ -288,15 +346,7 @@ public class QuizService {
         Quiz quiz = getQuizById(quizId);
         validateOwnership(quiz, principal, "publish");
 
-        if (quiz.getQuestions() == null || quiz.getQuestions().isEmpty()) {
-            throw new BadRequestException("Cannot publish a quiz without questions");
-        }
-
-        if (quiz.getShareCode() == null) {
-            quiz.setShareCode(generateUniqueShareCode());
-        }
-
-        quiz.setStatus(QuizStatus.PUBLISHED);
+        applyPublish(quiz);
         quizRepository.save(quiz);
 
         String shareUrl = "/api/quizzes/share/" + quiz.getShareCode();
@@ -304,33 +354,67 @@ public class QuizService {
     }
 
     @Transactional
-    public Quiz closeQuiz(Long quizId, UserPrincipal principal) {
+    public TeacherQuizDTO closeQuiz(Long quizId, UserPrincipal principal) {
         Quiz quiz = getQuizById(quizId);
         validateOwnership(quiz, principal, "close");
 
-        if (quiz.getStatus() != QuizStatus.PUBLISHED) {
-            throw new BadRequestException("Only published quizzes can be closed");
-        }
-
-        quiz.setStatus(QuizStatus.CLOSED);
-        return quizRepository.save(quiz);
+        applyClose(quiz);
+        return convertToTeacherDTO(quizRepository.save(quiz));
     }
 
+    /**
+     * Change a quiz's status, following the same lifecycle rules as publish/close:
+     * <ul>
+     *   <li>DRAFT or CLOSED → PUBLISHED: needs at least one question (re-opening a closed quiz is allowed)</li>
+     *   <li>PUBLISHED → CLOSED</li>
+     *   <li>→ DRAFT: only while nobody has attempted the quiz, because drafts can be edited
+     *       and editing questions would invalidate existing scores</li>
+     * </ul>
+     */
     @Transactional
-    public Quiz updateQuizStatus(Long quizId, QuizStatus status, UserPrincipal principal) {
+    public TeacherQuizDTO updateQuizStatus(Long quizId, QuizStatus status, UserPrincipal principal) {
+        if (status == null) {
+            throw new BadRequestException("Status is required");
+        }
         Quiz quiz = getQuizById(quizId);
         validateOwnership(quiz, principal, "update status for");
 
-        if (status == QuizStatus.PUBLISHED && (quiz.getQuestions() == null || quiz.getQuestions().isEmpty())) {
+        if (quiz.getStatus() == status) {
+            throw new BadRequestException("Quiz is already " + status.name().toLowerCase());
+        }
+
+        switch (status) {
+            case PUBLISHED -> applyPublish(quiz);
+            case CLOSED -> applyClose(quiz);
+            case DRAFT -> {
+                if (quizAttemptRepository.countByQuizId(quizId) > 0) {
+                    throw new BadRequestException(
+                            "Cannot move a quiz back to draft after students have attempted it");
+                }
+                quiz.setStatus(QuizStatus.DRAFT);
+            }
+        }
+        return convertToTeacherDTO(quizRepository.save(quiz));
+    }
+
+    private void applyPublish(Quiz quiz) {
+        if (quiz.getStatus() == QuizStatus.PUBLISHED) {
+            throw new BadRequestException("Quiz is already published");
+        }
+        if (quiz.getQuestions() == null || quiz.getQuestions().isEmpty()) {
             throw new BadRequestException("Cannot publish a quiz without questions");
         }
-
-        if (status == QuizStatus.PUBLISHED && quiz.getShareCode() == null) {
+        if (quiz.getShareCode() == null) {
             quiz.setShareCode(generateUniqueShareCode());
         }
+        quiz.setStatus(QuizStatus.PUBLISHED);
+    }
 
-        quiz.setStatus(status);
-        return quizRepository.save(quiz);
+    private void applyClose(Quiz quiz) {
+        if (quiz.getStatus() != QuizStatus.PUBLISHED) {
+            throw new BadRequestException("Only published quizzes can be closed");
+        }
+        quiz.setStatus(QuizStatus.CLOSED);
     }
 
     // ========== Quiz Submission ==========
@@ -597,7 +681,14 @@ public class QuizService {
                 .map(this::convertToAttemptSummary);
     }
 
+    /**
+     * Public leaderboard. Only for quizzes that were published (PUBLISHED or CLOSED);
+     * drafts and unknown IDs both return 404 so quiz IDs can't be probed.
+     */
     public List<LeaderboardEntryDTO> getQuizLeaderboard(Long quizId) {
+        quizRepository.findById(quizId)
+                .filter(q -> q.getStatus() != QuizStatus.DRAFT)
+                .orElseThrow(() -> new ResourceNotFoundException("Quiz", "id", quizId));
         return quizAttemptRepository.findLeaderboardByQuizId(quizId).stream()
                 .map(this::convertToLeaderboardEntry)
                 .toList();
@@ -634,9 +725,25 @@ public class QuizService {
      * Validates that the principal owns the quiz or is an admin.
      */
     private void validateOwnership(Quiz quiz, UserPrincipal principal, String action) {
-        if (!principal.isAdmin() && !quiz.getCreatedBy().getId().equals(principal.getId())) {
+        if (!isOwnerOrAdmin(quiz, principal)) {
             throw new ForbiddenException("You can only " + action + " your own quizzes");
         }
+    }
+
+    private boolean isOwnerOrAdmin(Quiz quiz, UserPrincipal principal) {
+        if (principal == null) {
+            return false;
+        }
+        return principal.isAdmin()
+                || (quiz.getCreatedBy() != null && quiz.getCreatedBy().getId().equals(principal.getId()));
+    }
+
+    /**
+     * A quiz that exists but isn't open to students is reported as "not found",
+     * so drafts can't be distinguished from missing quizzes.
+     */
+    private ResourceNotFoundException unavailable() {
+        return new ResourceNotFoundException("This quiz is not available");
     }
 
     /**

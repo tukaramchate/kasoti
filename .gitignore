@@ -55,3 +55,5 @@ __pycache__/
 ### Tool-generated folders ###
 .github/modernize/
 .claude/settings.local.json
+.agents/
+skills/

@@ -14,7 +14,7 @@ const EditQuiz = () => {
 
     const fetchQuizData = useCallback(async () => {
         try {
-            const response = await quizAPI.getQuizById(id);
+            const response = await quizAPI.getQuizForEdit(id);
             const quiz = response.data;
 
             // Map to QuizForm's initialData format

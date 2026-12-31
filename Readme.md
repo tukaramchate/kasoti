@@ -180,7 +180,7 @@ python app.py                   # http://localhost:5000
 **5. Sample data** (optional)
 
 ```bash
-node seed_quizzes.js            # creates a teacher and sample quizzes
+node scripts/seed-quizzes.js    # creates a teacher and sample quizzes
 ```
 
 ### Default accounts

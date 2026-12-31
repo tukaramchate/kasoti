@@ -55,6 +55,9 @@ public class ExportService {
         // Build CSV content
         StringBuilder csv = new StringBuilder();
 
+        // UTF-8 byte order mark so Excel reads non-English names correctly
+        csv.append('﻿');
+
         // CSV Header
         csv.append("Student Name,Student Email,Marks Obtained,Total Marks,Percentage,Submitted At,Time Taken (minutes)\n");
 

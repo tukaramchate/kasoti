@@ -50,6 +50,14 @@ public class JwtTokenProvider {
     }
 
     public String generateToken(String username, Long userId, Role role) {
+        return generateToken(username, userId, role, 0);
+    }
+
+    /**
+     * @param tokenVersion the user's current token version; tokens with an older
+     *                     version are rejected by JwtAuthFilter
+     */
+    public String generateToken(String username, Long userId, Role role, int tokenVersion) {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + jwtExpiration);
 
@@ -57,6 +65,7 @@ public class JwtTokenProvider {
                 .subject(username)
                 .claim("userId", userId)
                 .claim("role", role.name())
+                .claim("ver", tokenVersion)
                 .issuedAt(now)
                 .expiration(expiryDate)
                 .signWith(getSigningKey())
@@ -81,6 +90,12 @@ public class JwtTokenProvider {
 
     public Long getUserIdFromClaims(Claims claims) {
         return claims.get("userId", Long.class);
+    }
+
+    /** Token version claim; tokens issued before versions existed count as 0. */
+    public int getTokenVersionFromClaims(Claims claims) {
+        Integer version = claims.get("ver", Integer.class);
+        return version != null ? version : 0;
     }
 
     public Role getRoleFromClaims(Claims claims) {

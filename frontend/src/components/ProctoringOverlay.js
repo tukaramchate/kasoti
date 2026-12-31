@@ -61,22 +61,22 @@ const ProctoringOverlay = ({ warningCount, warningLimit, isTerminated, latestVio
   if (showBanner && warningCount >= 2 && latestViolation) {
     return (
       <div className="fixed inset-0 z-[9000] bg-black/75 backdrop-blur-sm flex items-center justify-center p-6">
-        <div className="w-full max-w-md bg-[color:var(--bg-card)] border-2 border-[color:var(--danger)] rounded-2xl p-8 text-center shadow-2xl animate-[pulse_1s_ease-in-out_3]">
-          <FiAlertOctagon size={52} className="text-[color:var(--danger)] mx-auto mb-4" />
-          <h2 className="text-2xl font-bold text-[color:var(--danger)] mb-2">
-            ⚠ Final Warning ({warningCount}/{warningLimit})
+        <div className="w-full max-w-md bg-[color:var(--bg-card)] border border-[color:var(--danger)] rounded-2xl p-8 text-center shadow-float">
+          <FiAlertOctagon size={40} strokeWidth={1.6} className="text-[color:var(--danger)] mx-auto mb-4" />
+          <h2 className="text-xl font-medium text-[color:var(--danger)] mb-2">
+            Final warning ({warningCount}/{warningLimit})
           </h2>
-          <p className="text-[color:var(--text-primary)] font-medium mb-1">
+          <p className="text-[color:var(--text-primary)] font-medium text-sm mb-1">
             {VIOLATION_LABELS[latestViolation.type] || latestViolation.type}
           </p>
           <p className="text-[color:var(--text-secondary)] text-sm mb-6">
-            One more violation will automatically terminate your exam.
+            One more violation will terminate your exam.
           </p>
           <button
             onClick={() => { setShowBanner(false); onDismiss?.(); }}
-            className="w-full py-3 bg-[color:var(--danger)] hover:bg-red-700 text-white rounded-xl font-semibold text-sm cursor-pointer transition-all"
+            className="w-full h-11 bg-[color:var(--danger)] hover:opacity-90 text-white border-none rounded-lg font-medium text-sm cursor-pointer transition-opacity duration-150"
           >
-            I Understand — Continue Exam
+            Continue exam
           </button>
         </div>
       </div>
@@ -86,7 +86,7 @@ const ProctoringOverlay = ({ warningCount, warningLimit, isTerminated, latestVio
   // ── Warning 1: yellow slide-in banner (non-blocking) ─────────────────────
   if (showBanner && warningCount === 1 && latestViolation) {
     return (
-      <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[8000] animate-[slideDown_0.3s_ease-out]">
+      <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[8000] animate-slide-down">
         <div className="flex items-center gap-3 bg-yellow-50 dark:bg-yellow-900/80 border border-yellow-400 rounded-xl px-5 py-3.5 shadow-lg max-w-sm">
           <FiAlertTriangle size={22} className="text-yellow-600 shrink-0" />
           <div>

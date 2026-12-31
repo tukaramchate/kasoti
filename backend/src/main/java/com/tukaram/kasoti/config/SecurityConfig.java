@@ -7,6 +7,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
+import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.beans.factory.annotation.Value;
+import java.time.Duration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -29,20 +34,32 @@ import java.util.List;
 @EnableWebSecurity
 @EnableMethodSecurity(prePostEnabled = true)
 @RequiredArgsConstructor
+@lombok.extern.slf4j.Slf4j
 public class SecurityConfig {
 
     private final JwtAuthFilter jwtAuthFilter;
     private final CustomAuthenticationEntryPoint customAuthenticationEntryPoint;
+    private final Environment environment;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
-    /** RestTemplate used by ProctoringService to call the Python AI microservice. */
+    /**
+     * RestTemplate used by ProctoringService to call the Python AI microservice.
+     * Timeouts stop a hung AI service from tying up every request thread;
+     * a timeout is recorded as SYSTEM_ERROR, which does not count as a student warning.
+     */
     @Bean
-    public org.springframework.web.client.RestTemplate restTemplate() {
-        return new org.springframework.web.client.RestTemplate();
+    public org.springframework.web.client.RestTemplate restTemplate(
+            RestTemplateBuilder builder,
+            @Value("${proctor.ai.connect-timeout-ms:3000}") long connectTimeoutMs,
+            @Value("${proctor.ai.read-timeout-ms:15000}") long readTimeoutMs) {
+        return builder
+                .setConnectTimeout(Duration.ofMillis(connectTimeoutMs))
+                .setReadTimeout(Duration.ofMillis(readTimeoutMs))
+                .build();
     }
 
     @Bean
@@ -88,6 +105,7 @@ public class SecurityConfig {
                         // Teacher + Admin endpoints (MUST come before public quiz GET)
                         .requestMatchers(HttpMethod.GET,
                                 "/api/quizzes/my",
+                                "/api/quizzes/*/edit",
                                 "/api/quizzes/*/students",
                                 "/api/quizzes/*/pending-evaluations",
                                 "/api/quizzes/*/export",
@@ -143,22 +161,29 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOriginPatterns(new java.util.ArrayList<>(List.of(
+        boolean prod = environment.acceptsProfiles(Profiles.of("prod"));
+        // Localhost origins only outside prod
+        configuration.setAllowedOriginPatterns(new java.util.ArrayList<>(prod ? List.of() : List.of(
                 "http://localhost:3000",
                 "http://localhost:3001",
                 "http://127.0.0.1:3000",
                 "http://127.0.0.1:3001",
                 "http://localhost:5173",
                 "http://127.0.0.1:5173")));
-
         // Add any extra origins from environment variable
         String extraOrigins = System.getenv("CORS_ALLOWED_ORIGINS");
         if (extraOrigins != null && !extraOrigins.isBlank()) {
             for (String origin : extraOrigins.split(",")) {
-                if (!origin.isBlank()) configuration.addAllowedOriginPattern(origin.trim());
+                String o = origin.trim();
+                if (o.isEmpty()) continue;
+                // A wildcard with credentials lets any website call the API as the user
+                if (prod && "*".equals(o)) {
+                    log.warn("Ignoring wildcard CORS origin '{}' in prod; list exact origins", o);
+                    continue;
+                }
+                configuration.addAllowedOriginPattern(o);
             }
         }
-
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true);

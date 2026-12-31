@@ -2,38 +2,33 @@ import React, { useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/UserContext";
 import { useTheme } from "../../context/ThemeContext";
-import { FiEdit3, FiCheckCircle, FiBarChart2, FiUserPlus, FiBookOpen, FiAward, FiMoon, FiSun, FiArrowRight, FiCode, FiHeart, FiZap } from "react-icons/fi";
-import { motion, useScroll, useTransform } from "framer-motion";
+import {
+  FiArrowRight,
+  FiBarChart2,
+  FiCheck,
+  FiClock,
+  FiEdit3,
+  FiMoon,
+  FiShield,
+  FiSun,
+} from "react-icons/fi";
+import { motion } from "framer-motion";
+import BrandMark from "../../components/BrandMark";
 
-/* ---------- Reusable animation variants ---------- */
-const fadeUp = {
-  hidden: { opacity: 0, y: 40 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.65, ease: [0.16, 1, 0.3, 1] } },
-};
+const EASE = [0.22, 1, 0.36, 1];
 
-const stagger = (delay = 0.12) => ({
-  visible: { transition: { staggerChildren: delay } },
-});
-
-/* ─── Floating particle dots ─────────────────────── */
-const particles = Array.from({ length: 22 }, (_, i) => ({
-  id: i,
-  x: `${Math.random() * 100}%`,
-  y: `${Math.random() * 100}%`,
-  size: Math.random() * 4 + 2,
-  delay: Math.random() * 5,
-  duration: Math.random() * 6 + 6,
-}));
+const previewBars = [
+  { label: "0–40", value: 18, active: false },
+  { label: "40–60", value: 36, active: false },
+  { label: "60–75", value: 62, active: false },
+  { label: "75–90", value: 92, active: true },
+  { label: "90–100", value: 48, active: false },
+];
 
 const Landing = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { darkMode, toggleTheme } = useTheme();
-
-  const { scrollY } = useScroll();
-  const navBg = useTransform(scrollY, [0, 60], ["rgba(var(--bg-card-rgb), 0)", "var(--bg-card)"]);
-  const navBorder = useTransform(scrollY, [0, 60], ["rgba(var(--border-rgb),0)", "var(--border)"]);
-  const heroY = useTransform(scrollY, [0, 400], [0, -60]);
 
   useEffect(() => {
     if (user) navigate("/home");
@@ -42,313 +37,291 @@ const Landing = () => {
   if (user) return null;
 
   return (
-    <div className="min-h-screen bg-[color:var(--bg-primary)] text-[color:var(--text-primary)] relative overflow-hidden">
+    <div className="min-h-screen bg-[color:var(--bg-primary)] text-[color:var(--text-primary)]">
+      {/* ── Navigation ── */}
+      <header className="sticky top-0 z-50 bg-[color:var(--bg-primary)]/95 border-b border-[color:var(--border)]">
+        <div className="max-w-[1200px] mx-auto flex items-center justify-between px-6 h-16">
+          <Link to="/" className="no-underline flex items-center">
+            <BrandMark />
+          </Link>
 
-      {/* ── Background Layer ── */}
-      <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
-        {/* Grid pattern */}
-        <div className={`absolute inset-0 ${darkMode ? "bg-grid-pattern-dark" : "bg-grid-pattern"} opacity-40`} />
-
-        {/* Gradient orbs */}
-        <div className="absolute top-[-15%] left-[-10%] w-[55%] h-[55%] bg-gradient-radial from-indigo-500 to-transparent rounded-full filter blur-[120px] opacity-25 animate-blob" />
-        <div className="absolute top-[15%] right-[-12%] w-[45%] h-[45%] bg-gradient-radial from-violet-600 to-transparent rounded-full filter blur-[110px] opacity-25 animate-blob animation-delay-2000" />
-        <div className="absolute bottom-[-15%] left-[20%] w-[50%] h-[50%] bg-gradient-radial from-fuchsia-600 to-transparent rounded-full filter blur-[130px] opacity-20 animate-blob animation-delay-4000" />
-        <div className="absolute top-[50%] left-[40%] w-[30%] h-[30%] bg-gradient-radial from-cyan-500 to-transparent rounded-full filter blur-[100px] opacity-15 animate-blob animation-delay-3000" />
-
-        {/* Floating particles */}
-        {particles.map((p) => (
-          <motion.div
-            key={p.id}
-            className="absolute rounded-full bg-gradient-to-br from-indigo-400 to-violet-400 opacity-40"
-            style={{ left: p.x, top: p.y, width: p.size, height: p.size }}
-            animate={{ y: [0, -30, 0], opacity: [0.2, 0.6, 0.2] }}
-            transition={{ duration: p.duration, delay: p.delay, repeat: Infinity, ease: "easeInOut" }}
-          />
-        ))}
-      </div>
-
-      {/* ── Navbar ── */}
-      <motion.nav
-        style={{ backgroundColor: navBg, borderColor: navBorder }}
-        className="fixed w-full top-0 z-50 border-b backdrop-blur-2xl transition-all duration-300"
-      >
-        <div className="max-w-5xl mx-auto flex items-center justify-between px-6 py-3">
-          <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.5 }}>
-            <img src="/assets/kasoti-logo.png" alt="Kasoti" className="h-9 rounded-sm object-contain" />
-          </motion.div>
-          <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.5 }} className="flex items-center gap-2.5">
+          <div className="flex items-center gap-3">
             <button
-              className="w-9 h-9 bg-transparent border border-[color:var(--border)] rounded-xl cursor-pointer text-[color:var(--text-secondary)] text-base flex items-center justify-center transition-all hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-primary)] hover:border-[color:var(--accent)] hover:rotate-12"
-              onClick={toggleTheme} title="Toggle theme"
+              className="w-9 h-9 bg-transparent border border-[color:var(--border)] rounded-lg cursor-pointer text-[color:var(--text-secondary)] flex items-center justify-center transition-colors duration-150 hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-primary)]"
+              onClick={toggleTheme}
+              title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+              aria-label="Toggle theme"
             >
-              {darkMode ? <FiSun /> : <FiMoon />}
+              {darkMode ? <FiSun size={16} strokeWidth={1.6} /> : <FiMoon size={16} strokeWidth={1.6} />}
             </button>
-            <Link to="/login" className="hidden sm:inline-flex items-center px-4 py-2 rounded-xl text-[13px] font-semibold no-underline transition-all text-[color:var(--text-secondary)] border border-[color:var(--border)] bg-transparent hover:border-[color:var(--accent)] hover:text-[color:var(--accent)] hover:bg-[color:var(--accent-light)]">
-              Login
+            <Link
+              to="/login"
+              className="hidden sm:inline-flex items-center h-9 px-3 text-sm font-medium text-[color:var(--text-secondary)] no-underline rounded-lg transition-colors duration-150 hover:text-[color:var(--text-primary)] hover:bg-[color:var(--bg-hover)]"
+            >
+              Log in
             </Link>
-            <Link to="/register" className="group relative inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-[13px] font-bold no-underline overflow-hidden bg-gradient-to-r from-indigo-500 via-violet-500 to-purple-600 text-white shadow-md hover:shadow-glow hover:-translate-y-0.5 transition-all">
-              <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
-              <span className="relative">Get Started</span>
-              <FiArrowRight className="relative group-hover:translate-x-0.5 transition-transform" size={13} />
+            <Link
+              to="/register"
+              className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg text-sm font-medium no-underline bg-[color:var(--btn-primary-bg)] text-[color:var(--btn-primary-text)] transition-[background-color,transform] duration-150 hover:bg-[color:var(--btn-primary-bg-hover)] active:scale-[0.98]"
+            >
+              Create account
             </Link>
-          </motion.div>
+          </div>
         </div>
-      </motion.nav>
+      </header>
 
-      <main className="relative z-10 pt-[70px]">
-
+      <main>
         {/* ── Hero ── */}
-        <section className="py-24 md:py-36 px-6 overflow-hidden">
-          <motion.div style={{ y: heroY }} className="max-w-5xl mx-auto flex items-center gap-12 flex-col md:flex-row text-center md:text-left">
-            <motion.div initial="hidden" animate="visible" variants={stagger(0.1)} className="flex-1 min-w-0">
-
-              {/* Badge */}
-              <motion.div variants={fadeUp} className="inline-flex items-center gap-2 px-4 py-1.5 mb-6 rounded-full border border-indigo-400/30 bg-indigo-500/10 backdrop-blur-sm text-indigo-400 text-sm font-semibold">
-                <FiZap className="text-amber-400 animate-pulse" />
-                Welcome to the new standard in learning
-              </motion.div>
-
-              {/* Headline */}
-              <motion.h1 variants={fadeUp} className="text-5xl md:text-6xl lg:text-[72px] font-extrabold leading-[1.08] tracking-tight mb-6">
-                Prove What<br />
-                <span className="relative inline-block">
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-violet-400 to-fuchsia-400 animate-gradient-x">
-                    You Know.
-                  </span>
-                  {/* Underline shimmer */}
-                  <motion.span
-                    initial={{ scaleX: 0 }}
-                    animate={{ scaleX: 1 }}
-                    transition={{ delay: 0.8, duration: 0.7, ease: "easeOut" }}
-                    className="absolute -bottom-1 left-0 right-0 h-1 bg-gradient-to-r from-indigo-400 via-violet-400 to-fuchsia-400 rounded-full origin-left"
-                  />
-                </span>
-              </motion.h1>
-
-              {/* Subtext */}
-              <motion.p variants={fadeUp} className="text-lg md:text-xl leading-relaxed text-[color:var(--text-secondary)] mb-10 max-w-[480px] mx-auto md:mx-0 font-medium">
-                The interactive quiz platform for students and teachers.
-                Create, share, and take quizzes with instant results and global leaderboards.
-              </motion.p>
-
-              {/* CTAs */}
-              <motion.div variants={fadeUp} className="flex gap-4 flex-wrap justify-center md:justify-start">
-                <Link to="/register" className="group relative inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl text-base font-bold no-underline transition-all duration-300 bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500 text-white shadow-[0_0_30px_rgba(99,102,241,0.4)] hover:shadow-[0_0_50px_rgba(139,92,246,0.6)] hover:-translate-y-1.5 overflow-hidden">
-                  <div className="absolute inset-0 bg-gradient-to-r from-violet-500 via-fuchsia-500 to-pink-500 opacity-0 group-hover:opacity-100 transition-opacity duration-400" />
-                  <span className="relative flex items-center gap-2">
-                    Get Started Free
-                    <FiArrowRight className="group-hover:translate-x-1 transition-transform" />
-                  </span>
-                </Link>
-                <Link to="/login" className="inline-flex items-center justify-center px-8 py-4 rounded-xl text-base font-semibold no-underline transition-all duration-300 backdrop-blur-md text-[color:var(--text-primary)] border border-[color:var(--border)] hover:border-indigo-400 hover:text-indigo-400 hover:bg-indigo-500/10 hover:-translate-y-1.5">
-                  Sign In
-                </Link>
-              </motion.div>
-
-              {/* Social proof chips */}
-              <motion.div variants={fadeUp} className="flex items-center gap-4 mt-8 justify-center md:justify-start flex-wrap">
-                {[{ text: "Free to start" }, { text: "No credit card" }, { text: "Instant results" }].map((chip) => (
-                  <span key={chip.text} className="flex items-center gap-1.5 text-[13px] font-medium text-[color:var(--text-muted)]">
-                    <FiCheckCircle className="text-emerald-400" size={14} /> {chip.text}
-                  </span>
-                ))}
-              </motion.div>
-            </motion.div>
-
-            {/* Hero illustration */}
+        <section className="px-6 pt-16 pb-20 md:pt-24 md:pb-28">
+          <div className="max-w-[1200px] mx-auto grid grid-cols-1 lg:grid-cols-[1fr_1.05fr] gap-12 lg:gap-16 items-center">
+            {/* Left column: Copy + actions */}
             <motion.div
-              initial={{ opacity: 0, scale: 0.85, rotate: -3 }}
-              animate={{ opacity: 1, scale: 1, rotate: 0 }}
-              transition={{ duration: 0.8, delay: 0.25, ease: [0.16, 1, 0.3, 1] }}
-              className="flex-shrink-0 flex items-center justify-center relative w-full md:w-[44%]"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, ease: EASE }}
+              className="max-w-[520px]"
             >
-              {/* Glow ring */}
-              <div className="absolute inset-0 bg-gradient-to-tr from-indigo-500/30 via-violet-500/20 to-fuchsia-500/30 rounded-[2rem] filter blur-3xl transform rotate-6 scale-110" />
-              {/* Rotating gradient border */}
-              <div className="absolute inset-[-4px] rounded-[2rem] bg-gradient-to-tr from-indigo-400 via-violet-500 to-fuchsia-400 opacity-20 blur-sm animate-spin-slow" />
-              <img
-                src="/assets/1.png"
-                alt="Student using Kasoti"
-                className="relative w-64 md:w-full max-w-[420px] h-auto drop-shadow-2xl animate-float"
-              />
-            </motion.div>
-          </motion.div>
-        </section>
+              <h1 className="text-[40px] sm:text-[52px] lg:text-[60px] font-medium leading-[1.06] tracking-[-0.03em] text-[color:var(--text-primary)] mb-5">
+                Exams that grade themselves and show what worked
+              </h1>
 
-        {/* ── Stats strip ── */}
-        <motion.section
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: "-80px" }}
-          variants={stagger(0.1)}
-          className="py-8 border-y border-[color:var(--border)] bg-gradient-to-r from-indigo-500/5 via-violet-500/5 to-fuchsia-500/5 backdrop-blur-md"
-        >
-          <div className="max-w-4xl mx-auto px-6 grid grid-cols-3 gap-6 text-center">
-            {[
-              { value: "4+", label: "Question Types" },
-              { value: "100%", label: "Free to Use" },
-              { value: "∞", label: "Quizzes to Create" },
-            ].map((stat, i) => (
-              <motion.div key={i} variants={fadeUp} className="flex flex-col gap-1">
-                <span className="text-2xl md:text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-violet-400">{stat.value}</span>
-                <span className="text-[13px] font-semibold text-[color:var(--text-muted)] uppercase tracking-wider">{stat.label}</span>
-              </motion.div>
-            ))}
-          </div>
-        </motion.section>
+              <p className="text-[17px] leading-[1.6] text-[color:var(--text-secondary)] mb-8 max-w-[460px]">
+                Build quizzes with objective and descriptive questions, run proctored single attempts, and inspect per-question difficulty right after submission.
+              </p>
 
-        {/* ── Features ── */}
-        <section className="py-16 md:py-24 bg-[color:var(--bg-secondary)] border-b border-[color:var(--border)]">
-          <div className="max-w-5xl mx-auto px-6 text-center">
-            <motion.div initial="hidden" whileInView="visible" viewport={{ once: true, margin: "-80px" }} variants={stagger(0.08)}>
-              <motion.p variants={fadeUp} className="text-indigo-400 text-sm font-bold tracking-widest uppercase mb-3">Platform</motion.p>
-              <motion.h2 variants={fadeUp} className="text-[28px] md:text-[36px] font-extrabold text-[color:var(--text-primary)] mb-3 tracking-tight">
-                Everything you need
-              </motion.h2>
-              <motion.p variants={fadeUp} className="text-[16px] text-[color:var(--text-secondary)] mb-12 font-medium">
-                Built for classrooms, study groups, and self-learners
-              </motion.p>
-            </motion.div>
-
-            <motion.div
-              initial="hidden" whileInView="visible" viewport={{ once: true, margin: "-80px" }}
-              variants={stagger(0.15)}
-              className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-[440px] md:max-w-none mx-auto"
-            >
-              {[
-                {
-                  icon: <FiEdit3 />,
-                  title: "Create Quizzes",
-                  desc: "Build quizzes with MCQ, True/False, Descriptive, and multi-select questions. Set time limits and publish in one click.",
-                  gradient: "from-indigo-500 to-blue-500",
-                  glow: "from-indigo-500/20 to-blue-500/10",
-                },
-                {
-                  icon: <FiCheckCircle />,
-                  title: "Take Quizzes",
-                  desc: "Attempt quizzes and get instant results with score breakdowns, time tracking, and answer review.",
-                  gradient: "from-violet-500 to-purple-600",
-                  glow: "from-violet-500/20 to-purple-600/10",
-                },
-                {
-                  icon: <FiBarChart2 />,
-                  title: "Track Progress",
-                  desc: "Leaderboards, analytics dashboards, and quiz history help you measure growth over time.",
-                  gradient: "from-fuchsia-500 to-pink-500",
-                  glow: "from-fuchsia-500/20 to-pink-500/10",
-                },
-              ].map((feature, idx) => (
-                <motion.div
-                  key={idx}
-                  variants={fadeUp}
-                  whileHover={{ y: -10, transition: { duration: 0.25 } }}
-                  className="group relative bg-[color:var(--bg-card)]/70 backdrop-blur-xl border border-[color:var(--border)] rounded-2xl p-8 text-left overflow-hidden hover:border-indigo-400/40 transition-colors"
+              <div className="flex flex-wrap items-center gap-3">
+                <Link
+                  to="/register"
+                  className="inline-flex items-center justify-center gap-2 h-11 px-5 rounded-lg text-sm font-medium no-underline bg-[color:var(--btn-primary-bg)] text-[color:var(--btn-primary-text)] transition-[background-color,transform] duration-150 hover:bg-[color:var(--btn-primary-bg-hover)] active:scale-[0.98]"
                 >
-                  {/* Corner glow on hover */}
-                  <div className={`absolute top-0 right-0 w-40 h-40 bg-gradient-to-bl ${feature.glow} rounded-bl-full opacity-0 group-hover:opacity-100 transition-opacity duration-500`} />
-                  {/* Icon */}
-                  <div className={`w-14 h-14 mb-6 bg-gradient-to-br ${feature.gradient} text-white rounded-2xl flex items-center justify-center text-2xl shadow-lg relative z-10 group-hover:scale-110 group-hover:rotate-3 transition-all duration-300`}>
-                    {feature.icon}
-                  </div>
-                  <h3 className="text-xl font-bold text-[color:var(--text-primary)] mb-3 relative z-10">{feature.title}</h3>
-                  <p className="text-[15px] leading-relaxed text-[color:var(--text-secondary)] relative z-10">{feature.desc}</p>
-                  {/* Bottom shimmer line */}
-                  <div className={`absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r ${feature.gradient} opacity-0 group-hover:opacity-60 transition-opacity duration-500`} />
-                </motion.div>
-              ))}
-            </motion.div>
-          </div>
-        </section>
-
-        {/* ── How It Works ── */}
-        <section className="py-16 md:py-24">
-          <div className="max-w-5xl mx-auto px-6 text-center">
-            <motion.div initial="hidden" whileInView="visible" viewport={{ once: true, margin: "-80px" }} variants={stagger(0.08)}>
-              <motion.p variants={fadeUp} className="text-violet-400 text-sm font-bold tracking-widest uppercase mb-3">Process</motion.p>
-              <motion.h2 variants={fadeUp} className="text-[28px] md:text-[36px] font-extrabold text-[color:var(--text-primary)] mb-3 tracking-tight">How it works</motion.h2>
-              <motion.p variants={fadeUp} className="text-[16px] text-[color:var(--text-secondary)] mb-14 font-medium">Get started in three simple steps</motion.p>
+                  Start free as student
+                  <FiArrowRight size={15} strokeWidth={1.6} />
+                </Link>
+                <Link
+                  to="/login"
+                  className="inline-flex items-center justify-center h-11 px-5 rounded-lg text-sm font-medium no-underline bg-[color:var(--bg-card)] text-[color:var(--text-primary)] border border-[color:var(--border)] transition-colors duration-150 hover:bg-[color:var(--bg-hover)]"
+                >
+                  Sign in
+                </Link>
+              </div>
             </motion.div>
 
+            {/* Right column: Coded product preview (the hero moment) */}
             <motion.div
-              initial="hidden" whileInView="visible" viewport={{ once: true, margin: "-60px" }}
-              variants={stagger(0.2)}
-              className="flex flex-col md:flex-row items-center justify-center gap-6 relative"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.08, ease: EASE }}
+              className="bg-[color:var(--bg-card)] border border-[color:var(--border)] rounded-2xl shadow-float overflow-hidden"
             >
-              {[
-                { icon: <FiUserPlus />, title: "Sign Up", desc: "Create a free account as a student or teacher in seconds.", color: "from-indigo-500 to-blue-500", num: "01" },
-                { icon: <FiBookOpen />, title: "Create or Browse", desc: "Teachers build quizzes. Students browse and pick a quiz to attempt.", color: "from-violet-500 to-purple-600", num: "02" },
-                { icon: <FiAward />, title: "Score & Compete", desc: "Get instant results, climb the leaderboard, and track your progress.", color: "from-fuchsia-500 to-pink-500", num: "03" },
-              ].map((step, idx, arr) => (
-                <React.Fragment key={idx}>
-                  <motion.div
-                    variants={{
-                      hidden: { opacity: 0, scale: 0.85 },
-                      visible: { opacity: 1, scale: 1, transition: { type: "spring", stiffness: 120, damping: 14 } },
-                    }}
-                    whileHover={{ scale: 1.04, transition: { duration: 0.2 } }}
-                    className="flex-1 max-w-[260px] text-center px-4 relative z-10 group"
-                  >
-                    {/* Step number */}
-                    <div className={`relative w-[72px] h-[72px] mx-auto mb-5 bg-gradient-to-br ${step.color} text-white rounded-2xl flex items-center justify-center text-3xl shadow-xl`}>
-                      {step.icon}
-                      <span className={`absolute -top-2 -right-2 w-6 h-6 rounded-full text-[10px] font-extrabold bg-gradient-to-br ${step.color} border-2 border-[color:var(--bg-primary)] flex items-center justify-center shadow`}>
-                        {step.num}
-                      </span>
-                    </div>
-                    <h3 className="text-lg font-bold text-[color:var(--text-primary)] mb-2">{step.title}</h3>
-                    <p className="text-[15px] leading-relaxed text-[color:var(--text-secondary)]">{step.desc}</p>
-                  </motion.div>
+              {/* Top exam bar */}
+              <div className="flex items-center justify-between gap-4 px-5 py-3.5 border-b border-[color:var(--border)]">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="font-mono text-xs text-[color:var(--text-muted)] px-2 py-0.5 rounded-sm bg-[color:var(--bg-hover)] tabular shrink-0">
+                    PHY-204
+                  </span>
+                  <span className="text-sm font-medium text-[color:var(--text-primary)] truncate">
+                    Classical Mechanics Midterm
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 shrink-0 font-mono text-xs tabular">
+                  <span className="inline-flex items-center gap-1.5 text-[color:var(--success)]">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[color:var(--success)]" />
+                    Proctored
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[color:var(--text-primary)]">
+                    <FiClock size={12} strokeWidth={1.6} />
+                    18:42
+                  </span>
+                </div>
+              </div>
 
-                  {idx < arr.length - 1 && (
-                    <motion.div
-                      initial={{ scaleX: 0, opacity: 0 }}
-                      whileInView={{ scaleX: 1, opacity: 1 }}
-                      viewport={{ once: true }}
-                      transition={{ delay: 0.5 + idx * 0.2, duration: 0.6 }}
-                      className="hidden md:block w-[80px] h-0.5 bg-gradient-to-r from-indigo-400 via-violet-400 to-fuchsia-400 mt-[36px] flex-shrink-0 origin-left"
-                    />
-                  )}
-                </React.Fragment>
-              ))}
+              {/* Active question sheet */}
+              <div className="p-5 sm:p-6">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="font-mono text-xs text-[color:var(--text-muted)] tabular">
+                    Question 4 of 12 · 2 marks
+                  </span>
+                  <span className="font-mono text-xs text-[color:var(--text-secondary)]">
+                    MCQ
+                  </span>
+                </div>
+
+                <p className="text-[15px] font-medium text-[color:var(--text-primary)] leading-snug mb-4">
+                  Which quantity remains conserved for a particle moving under a central force?
+                </p>
+
+                <div className="flex flex-col gap-2">
+                  {[
+                    { key: "A", text: "Linear momentum", selected: false },
+                    { key: "B", text: "Angular momentum", selected: true },
+                    { key: "C", text: "Kinetic energy alone", selected: false },
+                    { key: "D", text: "Radial acceleration", selected: false },
+                  ].map((opt) => (
+                    <div
+                      key={opt.key}
+                      className={`flex items-center justify-between px-3.5 py-2.5 rounded-lg border text-sm ${
+                        opt.selected
+                          ? "border-[color:var(--accent)] bg-[color:var(--accent-light)] text-[color:var(--text-primary)]"
+                          : "border-[color:var(--border)] bg-transparent text-[color:var(--text-secondary)]"
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <span
+                          className={`w-6 h-6 rounded-sm font-mono text-xs flex items-center justify-center shrink-0 ${
+                            opt.selected
+                              ? "bg-[color:var(--accent)] text-[color:var(--accent-ink)]"
+                              : "bg-[color:var(--bg-hover)] text-[color:var(--text-muted)]"
+                          }`}
+                        >
+                          {opt.key}
+                        </span>
+                        <span className={opt.selected ? "font-medium" : ""}>{opt.text}</span>
+                      </div>
+                      {opt.selected && (
+                        <FiCheck size={15} strokeWidth={2} className="text-[color:var(--accent)] shrink-0" />
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Quiet analytics footer strip */}
+              <div className="px-5 sm:px-6 py-4 bg-[color:var(--bg-secondary)]/60 border-t border-[color:var(--border)] grid grid-cols-[1fr_auto] gap-6 items-end">
+                <div>
+                  <div className="flex items-center justify-between text-xs mb-2">
+                    <span className="text-[color:var(--text-secondary)]">Score distribution</span>
+                    <span className="font-mono text-[color:var(--text-muted)] tabular">48 attempts</span>
+                  </div>
+                  <div className="flex items-end gap-2 h-12">
+                    {previewBars.map((bar) => (
+                      <div key={bar.label} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+                        <div
+                          className={`w-full rounded-sm ${
+                            bar.active ? "bg-[color:var(--accent)]" : "bg-[color:var(--text-muted)]/25"
+                          }`}
+                          style={{ height: `${bar.value}%` }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="font-mono text-[24px] font-medium text-[color:var(--text-primary)] leading-none tabular">
+                    78%
+                  </div>
+                  <div className="text-xs text-[color:var(--text-muted)] mt-1">Median score</div>
+                </div>
+              </div>
             </motion.div>
           </div>
         </section>
 
+        {/* ── Capabilities ledger ── */}
+        <section className="border-t border-[color:var(--border)]">
+          <div className="max-w-[1200px] mx-auto px-6 py-16 md:py-20">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12">
+              <h2 className="text-[28px] md:text-[32px] font-medium tracking-[-0.02em] text-[color:var(--text-primary)]">
+                Built for the full exam cycle
+              </h2>
+              <p className="text-sm text-[color:var(--text-secondary)] max-w-[380px]">
+                Every step from drafting questions to reviewing student attempts lives in one place.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 border-t border-[color:var(--border)]">
+              {[
+                {
+                  num: "01",
+                  icon: FiEdit3,
+                  title: "Create & publish",
+                  desc: "Combine MCQ, multi-select, true/false, and descriptive questions with time limits, difficulty tags, and share codes.",
+                },
+                {
+                  num: "02",
+                  icon: FiShield,
+                  title: "Proctor single attempts",
+                  desc: "Full-screen enforcement, tab-switch tracking, and webcam checks stop an attempt automatically once the warning limit is hit.",
+                },
+                {
+                  num: "03",
+                  icon: FiBarChart2,
+                  title: "Grade & analyze",
+                  desc: "Objective items score immediately while descriptive answers wait for teacher review. Spot hard questions with difficulty and discrimination stats.",
+                },
+              ].map((item, idx) => {
+                const Icon = item.icon;
+                return (
+                  <div
+                    key={item.num}
+                    className={`py-8 md:py-10 ${
+                      idx > 0 ? "border-t md:border-t-0 md:border-l border-[color:var(--border)] md:pl-8" : ""
+                    } ${idx < 2 ? "md:pr-8" : ""}`}
+                  >
+                    <div className="flex items-center justify-between mb-6 text-[color:var(--text-muted)]">
+                      <span className="font-mono text-xs tabular">{item.num}</span>
+                      <Icon size={16} strokeWidth={1.6} />
+                    </div>
+                    <h3 className="text-[17px] font-medium text-[color:var(--text-primary)] mb-2">
+                      {item.title}
+                    </h3>
+                    <p className="text-sm leading-relaxed text-[color:var(--text-secondary)]">
+                      {item.desc}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* ── Question formats strip ── */}
+        <section className="border-t border-[color:var(--border)] bg-[color:var(--bg-card)]">
+          <div className="max-w-[1200px] mx-auto px-6 py-14 md:py-16 grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-8 items-start">
+            <div>
+              <h2 className="text-lg font-medium text-[color:var(--text-primary)] mb-1">
+                Four question formats
+              </h2>
+              <p className="text-sm text-[color:var(--text-secondary)]">
+                Mix auto-graded and manual items in the same quiz.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">
+              {[
+                { code: "MCQ", name: "Single choice", mode: "Auto-graded" },
+                { code: "MSQ", name: "Multi-select", mode: "Auto-graded" },
+                { code: "T / F", name: "True or false", mode: "Auto-graded" },
+                { code: "DESC", name: "Descriptive", mode: "Teacher review" },
+              ].map((q) => (
+                <div key={q.code} className="border-l border-[color:var(--border)] pl-4">
+                  <div className="font-mono text-xs text-[color:var(--accent)] mb-2">{q.code}</div>
+                  <div className="text-sm font-medium text-[color:var(--text-primary)]">{q.name}</div>
+                  <div className="text-xs text-[color:var(--text-muted)] mt-0.5">{q.mode}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
       </main>
 
       {/* ── Footer ── */}
-      <footer className="relative z-10 bg-[color:var(--bg-card)]/80 backdrop-blur-lg border-t border-[color:var(--border)] px-6 overflow-hidden">
-        {/* subtle footer gradient */}
-        <div className="absolute inset-0 bg-gradient-to-tr from-indigo-500/5 via-transparent to-fuchsia-500/5 pointer-events-none" />
-        <div className="max-w-5xl mx-auto relative z-10">
-          <div className="flex flex-col md:flex-row justify-between gap-8 py-12 pb-8">
-            <div className="max-w-full md:max-w-[300px]">
-              <img src="/assets/kasoti-logo.png" alt="Kasoti" className="h-10 rounded-sm object-contain mb-4" />
-              <p className="text-[14px] leading-relaxed text-[color:var(--text-muted)]">
-                The interactive quiz platform built for classrooms and self-learners.
-              </p>
-            </div>
-            <div className="flex gap-12 md:gap-16">
-              <div className="flex flex-col gap-3">
-                <h4 className="text-sm font-bold tracking-wide text-[color:var(--text-primary)] mb-1">Platform</h4>
-                <Link to="/register" className="text-[14px] font-medium text-[color:var(--text-secondary)] no-underline transition-all hover:text-indigo-400 hover:translate-x-1 block">Create Account</Link>
-                <Link to="/login" className="text-[14px] font-medium text-[color:var(--text-secondary)] no-underline transition-all hover:text-indigo-400 hover:translate-x-1 block">Sign In</Link>
-              </div>
-              <div className="flex flex-col gap-3">
-                <h4 className="text-sm font-bold tracking-wide text-[color:var(--text-primary)] mb-1">Features</h4>
-                <span className="text-[14px] font-medium text-[color:var(--text-secondary)]">Quiz Builder</span>
-                <span className="text-[14px] font-medium text-[color:var(--text-secondary)]">Leaderboards</span>
-                <span className="text-[14px] font-medium text-[color:var(--text-secondary)]">Analytics</span>
-              </div>
-            </div>
-          </div>
-          <div className="flex flex-col md:flex-row items-center justify-between py-6 border-t border-[color:var(--border-light)] gap-3 text-center">
-            <p className="flex items-center gap-1.5 text-[13px] font-medium text-[color:var(--text-muted)]">
-              <FiCode className="text-indigo-400" />
-              Built with <FiHeart className="text-pink-500 animate-pulse" /> by{" "}
-              <span className="font-semibold text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-violet-400">Tukaram Chate</span>
+      <footer className="border-t border-[color:var(--border)] bg-[color:var(--bg-primary)]">
+        <div className="max-w-[1200px] mx-auto px-6 py-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+          <div>
+            <BrandMark size="sm" />
+            <p className="text-[13px] text-[color:var(--text-muted)] mt-2">
+              Quiz authoring, proctoring, and analytics for classrooms.
             </p>
-            <p className="text-[13px] font-medium text-[color:var(--text-muted)]">&copy; {new Date().getFullYear()} Kasoti. All rights reserved.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-6 text-[13px] text-[color:var(--text-secondary)]">
+            <Link to="/register" className="text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)]">
+              Create account
+            </Link>
+            <Link to="/login" className="text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)]">
+              Sign in
+            </Link>
+            <span className="text-[color:var(--text-muted)]">
+              Built by Tukaram Chate
+            </span>
           </div>
         </div>
       </footer>

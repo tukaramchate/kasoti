@@ -44,6 +44,19 @@ fi
 # shellcheck disable=SC1090
 source "$SECRETS_FILE"
 
+# Optional SMTP for password-reset emails. Add these to $SECRETS_FILE (or export them):
+#   MAIL_HOST=smtp.sendgrid.net  MAIL_PORT=587  MAIL_USERNAME=apikey
+#   MAIL_PASSWORD=<secret>       MAIL_FROM=no-reply@yourdomain.com
+# Without MAIL_HOST the app runs but password reset emails are not sent.
+MAIL_HOST="${MAIL_HOST:-}"
+MAIL_PORT="${MAIL_PORT:-587}"
+MAIL_USERNAME="${MAIL_USERNAME:-}"
+MAIL_PASSWORD="${MAIL_PASSWORD:-}"
+MAIL_FROM="${MAIL_FROM:-}"
+if [[ -z "$MAIL_HOST" ]]; then
+  echo "WARNING: MAIL_HOST is not set - password reset emails will not be sent (see $SECRETS_FILE)"
+fi
+
 # ---------- registry + images ----------
 echo "==> Container registry: $ACR_NAME"
 az acr create -g "$RESOURCE_GROUP" -n "$ACR_NAME" --sku Basic --admin-enabled true \
@@ -60,7 +73,7 @@ echo "==> Deploying infrastructure (Bicep) - ~10 min on first run"
 OUTPUTS="$(az deployment group create -g "$RESOURCE_GROUP" \
   --template-file azure/main.bicep \
   --parameters acrName="$ACR_NAME" imageTag="$IMAGE_TAG" swaLocation="$SWA_LOCATION" \
-               dbAdminPassword="$DB_PASSWORD" jwtSecret="$JWT_SECRET" adminPassword="$ADMIN_PASSWORD" \
+               dbAdminPassword="$DB_PASSWORD" jwtSecret="$JWT_SECRET" adminPassword="$ADMIN_PASSWORD"                mailHost="$MAIL_HOST" mailPort="$MAIL_PORT" mailUsername="$MAIL_USERNAME"                mailPassword="$MAIL_PASSWORD" mailFrom="$MAIL_FROM" \
   --query properties.outputs -o json)"
 
 BACKEND_URL="$(echo "$OUTPUTS" | node -pe 'JSON.parse(require("fs").readFileSync(0)).backendUrl.value')"

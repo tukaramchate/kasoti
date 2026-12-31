@@ -1,6 +1,5 @@
 package com.tukaram.kasoti.dto;
 
-import com.tukaram.kasoti.model.Role;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -35,6 +34,5 @@ public class RegisterRequest {
 
     private String phone;
 
-    @Builder.Default
-    private Role role = Role.STUDENT;
+    // No role field: self-registration always creates a STUDENT; an admin assigns other roles.
 }

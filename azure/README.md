@@ -55,6 +55,22 @@ Log in with username **`admin`** and the `ADMIN_PASSWORD` from that file.
 
 Running the script again is safe. It redeploys the current code with a new image tag.
 
+### Email (password reset)
+
+Password reset sends the reset token by email. Add your SMTP settings to
+`azure/.secrets.env` and run `./azure/deploy.sh` again:
+
+```bash
+MAIL_HOST=smtp.sendgrid.net        # your provider's SMTP host
+MAIL_PORT=587                      # STARTTLS
+MAIL_USERNAME=apikey
+MAIL_PASSWORD=<smtp password or API key>
+MAIL_FROM=no-reply@yourdomain.com  # a sender your provider allows
+```
+
+`MAIL_PASSWORD` is stored as a Container Apps secret. Without `MAIL_HOST` the app
+still runs, but reset emails are not sent and the backend logs a warning at startup.
+
 ## Continuous deployment (GitHub Actions)
 
 `.github/workflows/azure-deploy.yml` redeploys only the parts that changed on every push to `main`.

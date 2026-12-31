@@ -75,6 +75,10 @@ export const quizAPI = {
     getQuizById: (id) =>
         api.get(`/api/quizzes/${id}`),
 
+    // Owner/admin only: full quiz with status and answer key (edit page)
+    getQuizForEdit: (id) =>
+        api.get(`/api/quizzes/${id}/edit`),
+
     getMyQuizzes: () =>
         api.get('/api/quizzes/my'),
 

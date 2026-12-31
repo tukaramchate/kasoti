@@ -1,78 +1,78 @@
 package com.tukaram.kasoti.service;
 
+import com.tukaram.kasoti.model.PasswordResetToken;
+import com.tukaram.kasoti.repository.PasswordResetTokenRepository;
+import com.tukaram.kasoti.security.Hashing;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.Base64;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Optional;
 
 /**
- * Service for managing password reset tokens.
- * Tokens are stored in-memory with automatic expiry cleanup.
- * In production, consider database-backed storage and email delivery via SMTP.
+ * Password reset tokens, stored in the database (hash only) so they survive restarts
+ * and work on every backend replica. A user has at most one live token: asking again
+ * replaces the previous one.
  */
 @Slf4j
 @Service
+@RequiredArgsConstructor
+@Transactional
 public class PasswordResetService {
 
-    private static final int TOKEN_LENGTH = 32;
-    private static final int TOKEN_EXPIRY_MINUTES = 30;
+    public static final int TOKEN_EXPIRY_MINUTES = 30;
+    private static final int TOKEN_BYTES = 32;
     private static final SecureRandom secureRandom = new SecureRandom();
 
-    private final ConcurrentHashMap<String, ResetToken> tokenStore = new ConcurrentHashMap<>();
+    private final PasswordResetTokenRepository tokenRepository;
 
     /**
-     * Generate a password reset token for the given email.
-     * Returns the token (in production, send via email instead).
+     * Create a reset token for the user and return the raw token (to be emailed).
+     * Any earlier token for the same user stops working.
      */
-    public String generateResetToken(String email) {
-        byte[] tokenBytes = new byte[TOKEN_LENGTH];
+    public String generateResetToken(Long userId) {
+        byte[] tokenBytes = new byte[TOKEN_BYTES];
         secureRandom.nextBytes(tokenBytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
 
-        tokenStore.put(token, new ResetToken(email, LocalDateTime.now().plusMinutes(TOKEN_EXPIRY_MINUTES)));
-        log.debug("Password reset token generated for: {}", email);
+        tokenRepository.deleteAllByUserId(userId);
+        tokenRepository.save(PasswordResetToken.builder()
+                .tokenHash(Hashing.sha256Hex(token))
+                .userId(userId)
+                .expiresAt(LocalDateTime.now().plusMinutes(TOKEN_EXPIRY_MINUTES))
+                .build());
         return token;
     }
 
     /**
-     * Validate a reset token and return the associated email if valid.
+     * Return the user ID the token belongs to, if the token exists and hasn't expired.
      */
-    public String validateToken(String token) {
-        ResetToken resetToken = tokenStore.get(token);
-        if (resetToken == null) {
-            return null;
+    @Transactional(readOnly = true)
+    public Optional<Long> validateToken(String token) {
+        if (token == null || token.isBlank()) {
+            return Optional.empty();
         }
-        if (LocalDateTime.now().isAfter(resetToken.expiresAt())) {
-            tokenStore.remove(token);
-            return null;
-        }
-        return resetToken.email();
+        return tokenRepository.findByTokenHash(Hashing.sha256Hex(token))
+                .filter(t -> LocalDateTime.now().isBefore(t.getExpiresAt()))
+                .map(PasswordResetToken::getUserId);
     }
 
-    /**
-     * Invalidate a token after successful password reset.
-     */
-    public void invalidateToken(String token) {
-        tokenStore.remove(token);
+    /** Remove every reset token of the user (after a successful reset or password change). */
+    public void invalidateAllForUser(Long userId) {
+        tokenRepository.deleteAllByUserId(userId);
     }
 
-    /**
-     * Periodically clean up expired tokens (every 10 minutes).
-     */
+    /** Delete expired tokens every 10 minutes. */
     @Scheduled(fixedRate = 600_000)
-    void cleanExpiredTokens() {
-        LocalDateTime now = LocalDateTime.now();
-        int before = tokenStore.size();
-        tokenStore.entrySet().removeIf(entry -> now.isAfter(entry.getValue().expiresAt()));
-        int removed = before - tokenStore.size();
+    public void cleanExpiredTokens() {
+        int removed = tokenRepository.deleteExpired(LocalDateTime.now());
         if (removed > 0) {
             log.debug("Cleaned {} expired reset tokens", removed);
         }
     }
-
-    private record ResetToken(String email, LocalDateTime expiresAt) {}
 }

@@ -1,6 +1,7 @@
 package com.tukaram.kasoti.security;
 
 import com.tukaram.kasoti.model.Role;
+import com.tukaram.kasoti.repository.UserRepository;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
@@ -25,6 +26,7 @@ import java.util.List;
 public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider jwtTokenProvider;
+    private final UserRepository userRepository;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -40,6 +42,15 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 String username = jwtTokenProvider.getUsernameFromClaims(claims);
                 Long userId = jwtTokenProvider.getUserIdFromClaims(claims);
                 Role role = jwtTokenProvider.getRoleFromClaims(claims);
+
+                // Reject tokens of deleted users and tokens issued before the last password change
+                int tokenVersion = jwtTokenProvider.getTokenVersionFromClaims(claims);
+                Integer currentVersion = userRepository.findTokenVersionById(userId).orElse(null);
+                if (currentVersion == null || currentVersion != tokenVersion) {
+                    log.debug("Rejected outdated or orphaned JWT for user id {}", userId);
+                    filterChain.doFilter(request, response);
+                    return;
+                }
 
                 UserPrincipal principal = new UserPrincipal(userId, username, role);
 

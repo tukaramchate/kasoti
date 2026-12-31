@@ -2,8 +2,8 @@ name: Tests
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  # Pushes to main run these tests through azure-deploy.yml, which deploys only if they pass
+  workflow_call:
 
 jobs:
   backend:
