@@ -1,7 +1,7 @@
 # AGENTS.md — Project context for AI assistants
 
 > Read this first. It is the single source of truth for any AI tool (Claude, Codex, Cursor, Copilot, Gemini…).
-> Keep it short and current. Deep details live in [DOCUMENTATION.md](DOCUMENTATION.md).
+> Keep it short and current. Deep details live in [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md).
 
 ## What this is
 **Kasoti** ("examination" in Marathi) — full-stack quiz platform.
@@ -69,4 +69,4 @@ Email (password reset): `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USE
 - **Next / open tasks:**
   - Validate `clientViolationType` allowlist (`TAB_SWITCH`, `FULLSCREEN_EXIT`) in `ProctoringService.analyzeFrame` (currently accepts `OK`/`SYSTEM_ERROR`).
   - Return a DTO instead of raw `ProctorSession` entity from `ProctoringController.startSession` (nested `Quiz.questions` exposes answer keys).
-  - Add backend unit tests for `ProctoringService` / `ProctoringController`, plus `DEVOPS_REVIEW.md` items `P3`, `P4`, `P5`, `S5`, `S10`.
+  - Add backend unit tests for `ProctoringService` / `ProctoringController`, plus `docs/DEVOPS_REVIEW.md` items `P3`, `P4`, `P5`, `S5`, `S10`.
