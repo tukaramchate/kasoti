@@ -15,3 +15,4 @@ Supporting project documentation, operational reviews, and architecture diagrams
 - [../backend/docs/FRONTEND_API_DOCUMENTATION.md](../backend/docs/FRONTEND_API_DOCUMENTATION.md) — REST API reference
 - [../frontend/docs/FRONTEND_DOCUMENTATION.md](../frontend/docs/FRONTEND_DOCUMENTATION.md) — frontend guide
 - [../azure/README.md](../azure/README.md) — Azure infrastructure and deployment guide
+
