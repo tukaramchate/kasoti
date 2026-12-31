@@ -101,7 +101,6 @@ cat <<EOF
  Deployment complete
    Frontend : $FRONTEND_URL
    Backend  : $BACKEND_URL   (health: $BACKEND_URL/api/health)
-   Swagger  : $BACKEND_URL/swagger-ui.html
 
    Admin login password is ADMIN_PASSWORD in $SECRETS_FILE
    Keep that file safe - it holds all production secrets.

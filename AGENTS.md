@@ -49,7 +49,7 @@ Email (password reset): `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USE
 
 ## Conventions
 - Backend: controller → service → repository. Use DTOs in `dto/` and never return entities. Throw the custom exceptions in `exception/` (handled by `GlobalExceptionHandler`). Put question-type validation in `QuestionValidator`.
-- Schema changes go through JPA entities only (`ddl-auto=update`; there are no migrations).
+- Schema changes go through Flyway migrations in `backend/src/main/resources/db/migration/V<n>__*.sql` (`V1__baseline.sql` is the baseline; prod runs `ddl-auto=validate`).
 - Security: keep the IDOR checks (users access only their own data), `@JsonIgnore` on passwords, CSV formula-injection escaping, rate limiting and login lockout.
 - Auth state lives in the DB, not memory (multiple replicas): login lockouts (`login_attempt`, per username + IP) and reset tokens (`password_reset_token`, SHA-256 hash only). JWTs carry `ver` = `User.tokenVersion`; bump it to log a user out everywhere (done on password change/reset).
 - Teacher endpoints return `TeacherQuizDTO` (with answer key); student/public endpoints return `QuizDTO` (no answers). Never mix them.
@@ -63,6 +63,10 @@ Email (password reset): `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USE
 
 ## Current status / work log
 <!-- UPDATE THIS SECTION at the end of each work session (or ask the AI to). Newest first. -->
+- 2026-12-31: Frontend redesign committed (`fdcdc80`); Jest tests green (38/38). Added pre-launch fixes: S6 (disable Swagger in prod), S7 (CSP/HSTS/X-Frame-Options headers), R5 (readiness/startup probes in Bicep), S12 (generic 500 error in Flask `/detect`), plus `ai-proctor` unit tests.
 - 2026-12-01 (PR #1): dev/test/prod profiles, Azure deployment, backend + frontend test suites, proctoring images stored on disk.
 - 2026-12: Docker + deployment configs added. AI proctoring integrated (backend ↔ Flask), quiz status management, fullscreen guard, analytics pages.
-- **Next / open tasks:** _(fill in: what you're working on now, known bugs, decisions pending)_
+- **Next / open tasks:**
+  - Validate `clientViolationType` allowlist (`TAB_SWITCH`, `FULLSCREEN_EXIT`) in `ProctoringService.analyzeFrame` (currently accepts `OK`/`SYSTEM_ERROR`).
+  - Return a DTO instead of raw `ProctorSession` entity from `ProctoringController.startSession` (nested `Quiz.questions` exposes answer keys).
+  - Add backend unit tests for `ProctoringService` / `ProctoringController`, plus `DEVOPS_REVIEW.md` items `P3`, `P4`, `P5`, `S5`, `S10`.

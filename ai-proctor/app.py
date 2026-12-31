@@ -67,9 +67,9 @@ def detect():
         detection = analyze(frame_b64, reference_b64)
         logger.info("Detection result: %s (confidence=%.2f)", detection["result"], detection["confidence"])
         return jsonify(detection)
-    except Exception as e:
+    except Exception:
         logger.exception("Unexpected error during detection")
-        return jsonify({"error": "Internal detection error", "detail": str(e)}), 500
+        return jsonify({"error": "Internal detection error"}), 500
 
 
 if __name__ == "__main__":
