@@ -222,6 +222,18 @@ resource aiApp 'Microsoft.App/containerApps@2023-05-01' = {
           ]
           probes: [
             {
+              type: 'Startup'
+              httpGet: { path: '/health', port: 5000 }
+              initialDelaySeconds: 10
+              periodSeconds: 5
+              failureThreshold: 24
+            }
+            {
+              type: 'Readiness'
+              httpGet: { path: '/health', port: 5000 }
+              periodSeconds: 15
+            }
+            {
               type: 'Liveness'
               httpGet: { path: '/health', port: 5000 }
               initialDelaySeconds: 30
@@ -308,6 +320,11 @@ resource backendApp 'Microsoft.App/containerApps@2023-05-01' = {
               initialDelaySeconds: 20
               periodSeconds: 10
               failureThreshold: 30
+            }
+            {
+              type: 'Readiness'
+              httpGet: { path: '/api/health', port: 8080 }
+              periodSeconds: 15
             }
             {
               type: 'Liveness'

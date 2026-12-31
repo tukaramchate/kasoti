@@ -56,4 +56,5 @@ __pycache__/
 .github/modernize/
 .claude/settings.local.json
 .agents/
+.archify/
 skills/

@@ -115,10 +115,10 @@ kasoti/
 │   └── .env.{development,test,production}
 ├── ai-proctor/               Flask detection microservice
 ├── azure/                    Bicep template, deploy script, deployment guide
+├── docs/                     Technical docs, plans, reviews, architecture diagrams
 ├── scripts/                  Test runners (bash + PowerShell)
 ├── .github/workflows/        CI (tests) and CD (Azure)
-├── docker-compose.yml        Full stack locally
-└── DOCUMENTATION.md          In-depth technical documentation
+└── docker-compose.yml        Full stack locally
 ```
 
 ## Quick start
@@ -301,10 +301,14 @@ Interactive docs are at **`/swagger-ui.html`** on a running backend. The full re
 
 ## Documentation
 
-- [DOCUMENTATION.md](DOCUMENTATION.md): architecture, domain model, design decisions
+- [docs/README.md](docs/README.md): documentation index
+- [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md): architecture, domain model, design decisions
+- [docs/kasoti-architecture.html](docs/kasoti-architecture.html): interactive architecture diagram
+- [docs/DEPLOYMENT_PLAN.md](docs/DEPLOYMENT_PLAN.md): deployment plan and launch checklist
+- [docs/DEVOPS_REVIEW.md](docs/DEVOPS_REVIEW.md): DevOps and security review findings
 - [backend/docs/FRONTEND_API_DOCUMENTATION.md](backend/docs/FRONTEND_API_DOCUMENTATION.md): REST API reference
 - [frontend/docs/FRONTEND_DOCUMENTATION.md](frontend/docs/FRONTEND_DOCUMENTATION.md): frontend guide
-- [azure/README.md](azure/README.md): deployment guide
+- [azure/README.md](azure/README.md): Azure deployment guide
 
 ## Contributing
 
