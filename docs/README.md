@@ -1,4 +1,4 @@
-# Kasoti Documentation
+git # Kasoti Documentation
 
 Supporting project documentation, operational reviews, and architecture diagrams live in this folder.
 
