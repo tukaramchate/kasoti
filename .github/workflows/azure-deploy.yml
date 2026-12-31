@@ -24,6 +24,8 @@ jobs:
       backend: ${{ steps.filter.outputs.backend }}
       ai: ${{ steps.filter.outputs.ai }}
       frontend: ${{ steps.filter.outputs.frontend }}
+      azure_configured: ${{ steps.deploy-config.outputs.azure_configured }}
+      swa_configured: ${{ steps.deploy-config.outputs.swa_configured }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -33,10 +35,26 @@ jobs:
             backend: ['backend/**']
             ai: ['ai-proctor/**']
             frontend: ['frontend/**']
+      - name: Check deployment credentials
+        id: deploy-config
+        env:
+          AZURE_CREDENTIALS: ${{ secrets.AZURE_CREDENTIALS }}
+          SWA_DEPLOYMENT_TOKEN: ${{ secrets.SWA_DEPLOYMENT_TOKEN }}
+        run: |
+          if [[ -n "$AZURE_CREDENTIALS" ]]; then
+            echo "azure_configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "azure_configured=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [[ -n "$SWA_DEPLOYMENT_TOKEN" ]]; then
+            echo "swa_configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "swa_configured=false" >> "$GITHUB_OUTPUT"
+          fi
 
   backend:
     needs: [changes, tests]
-    if: needs.changes.outputs.backend == 'true' || github.event_name == 'workflow_dispatch'
+    if: (needs.changes.outputs.backend == 'true' || github.event_name == 'workflow_dispatch') && needs.changes.outputs.azure_configured == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -53,7 +71,7 @@ jobs:
 
   ai-proctor:
     needs: [changes, tests]
-    if: needs.changes.outputs.ai == 'true' || github.event_name == 'workflow_dispatch'
+    if: (needs.changes.outputs.ai == 'true' || github.event_name == 'workflow_dispatch') && needs.changes.outputs.azure_configured == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -70,7 +88,7 @@ jobs:
 
   frontend:
     needs: [changes, tests]
-    if: needs.changes.outputs.frontend == 'true' || github.event_name == 'workflow_dispatch'
+    if: (needs.changes.outputs.frontend == 'true' || github.event_name == 'workflow_dispatch') && needs.changes.outputs.swa_configured == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
