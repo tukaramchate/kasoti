@@ -403,18 +403,11 @@ const QuizData = () => {
     return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
   };
 
-  const getScoreEmoji = (score) => {
-    if (score >= 80) return "🏆";
-    if (score >= 60) return "⭐";
-    if (score >= 40) return "👍";
-    return "💪";
-  };
-
   const getScoreMessage = (score) => {
-    if (score >= 80) return "Excellent!";
-    if (score >= 60) return "Good Job!";
-    if (score >= 40) return "Not Bad!";
-    return "Keep Practicing!";
+    if (score >= 80) return "Strong score";
+    if (score >= 60) return "Good result";
+    if (score >= 40) return "Solid attempt";
+    return "Keep practicing";
   };
 
   /* ─── Loading ─── */
@@ -434,17 +427,19 @@ const QuizData = () => {
     return (
       <div className="min-h-screen bg-[color:var(--bg-primary)] p-6 max-w-[760px] mx-auto max-sm:p-4">
         <PageHeader title="Quiz Already Completed" />
-        <div className="bg-[color:var(--bg-card)] border border-[color:var(--border)] rounded-2xl p-12 text-center max-sm:p-8">
-          <div className="text-[56px] mb-3">✅</div>
-          <h2 className="text-[22px] mb-2 text-[color:var(--text-primary)]">You've Already Taken This Quiz</h2>
-          <p className="text-[color:var(--text-secondary)] mb-1.5">Each quiz can only be attempted once.</p>
-          <p className="text-[color:var(--text-secondary)] mb-1.5">Check your profile to see your score.</p>
-          <div className="flex justify-center gap-2.5 mt-5">
-            <Link to="/home" className="inline-flex items-center gap-1.5 py-2.5 px-5 bg-[color:var(--bg-hover)] text-[color:var(--text-primary)] border border-[color:var(--border)] rounded-lg no-underline font-medium text-[13px] hover:border-[color:var(--accent)] hover:text-[color:var(--accent)]">
-              <FiHome /> Back to Home
+        <div className="bg-[color:var(--bg-card)] border border-[color:var(--border)] rounded-xl p-12 text-center max-sm:p-8">
+          <div className="w-11 h-11 rounded-lg bg-[color:var(--success-light)] text-[color:var(--success)] flex items-center justify-center mx-auto mb-4">
+            <FiCheckCircle size={20} strokeWidth={1.6} />
+          </div>
+          <h2 className="text-xl font-medium mb-2 text-[color:var(--text-primary)]">You have already taken this quiz</h2>
+          <p className="text-[color:var(--text-secondary)] text-sm mb-1">Each quiz allows one attempt.</p>
+          <p className="text-[color:var(--text-secondary)] text-sm">Check your profile to see your score.</p>
+          <div className="flex justify-center gap-2.5 mt-6">
+            <Link to="/home" className="inline-flex items-center gap-1.5 h-10 px-4 bg-transparent text-[color:var(--text-primary)] border border-[color:var(--border)] rounded-lg no-underline font-medium text-sm hover:bg-[color:var(--bg-hover)]">
+              <FiHome size={15} strokeWidth={1.6} /> Back to quizzes
             </Link>
-            <Link to="/profile" className="inline-flex items-center gap-1.5 py-2.5 px-5 bg-[color:var(--accent)] text-white rounded-lg no-underline font-medium text-[13px] hover:bg-[color:var(--accent-hover)]">
-              View Profile
+            <Link to="/profile" className="inline-flex items-center gap-1.5 h-10 px-4 bg-[color:var(--btn-primary-bg)] text-[color:var(--btn-primary-text)] rounded-lg no-underline font-medium text-sm hover:bg-[color:var(--btn-primary-bg-hover)]">
+              View profile
             </Link>
           </div>
         </div>
@@ -746,24 +741,26 @@ const QuizData = () => {
 
       {/* Results Card */}
       {showResults && resultData && (
-        <div className="bg-[color:var(--bg-card)] border border-[color:var(--border)] rounded-2xl p-12 text-center max-sm:p-8">
-          <div className="text-[56px] mb-3">{getScoreEmoji(resultData.score)}</div>
-          <h2 className="text-2xl font-bold text-[color:var(--text-primary)] mb-1.5">{getScoreMessage(resultData.score)}</h2>
-          <p className="text-[color:var(--text-secondary)] mb-6 text-sm">You've completed the quiz!</p>
+        <div className="bg-[color:var(--bg-card)] border border-[color:var(--border)] rounded-xl p-10 text-center max-sm:p-6">
+          <div className={`w-11 h-11 rounded-lg flex items-center justify-center mx-auto mb-4 ${resultData.passed === false ? 'bg-[color:var(--danger-light)] text-[color:var(--danger)]' : 'bg-[color:var(--accent-light)] text-[color:var(--accent)]'}`}>
+            {resultData.passed === false ? <FiXCircle size={20} strokeWidth={1.6} /> : <FiAward size={20} strokeWidth={1.6} />}
+          </div>
+          <h2 className="text-xl font-medium text-[color:var(--text-primary)] mb-1">{getScoreMessage(resultData.score)}</h2>
+          <p className="text-[color:var(--text-secondary)] mb-6 text-sm">Quiz submitted</p>
 
-          <div className="text-[44px] font-bold text-[color:var(--accent)] mb-1.5 max-sm:text-4xl">
+          <div className="text-[44px] font-mono font-medium text-[color:var(--text-primary)] tabular leading-none mb-2 max-sm:text-4xl">
             {resultData.correctAnswers} / {resultData.totalQuestions}
           </div>
-          <div className="text-sm text-[color:var(--text-secondary)] mb-5">
-            Score: {resultData.score}%
+          <div className="text-sm font-mono tabular text-[color:var(--text-secondary)] mb-5">
+            {resultData.score}%
             {resultData.marksObtained != null && resultData.totalMarks != null && (
-              <> &bull; Marks: {resultData.marksObtained}/{resultData.totalMarks}</>
+              <> · {resultData.marksObtained}/{resultData.totalMarks} marks</>
             )}
           </div>
 
           {resultData.passed != null && (
-            <div className={`inline-block py-1.5 px-[18px] rounded-full font-semibold text-[13px] mb-7 ${resultData.passed ? 'bg-[color:var(--success-light)] text-[color:var(--success)]' : 'bg-[color:var(--danger-light)] text-[color:var(--danger)]'}`}>
-              {resultData.passed ? '✓ Passed' : '✗ Did Not Pass'}
+            <div className={`inline-flex items-center gap-1.5 py-1 px-3 rounded-md font-medium text-xs mb-7 ${resultData.passed ? 'bg-[color:var(--success-light)] text-[color:var(--success)]' : 'bg-[color:var(--danger-light)] text-[color:var(--danger)]'}`}>
+              {resultData.passed ? <><FiCheckCircle size={13} /> Passed</> : <><FiXCircle size={13} /> Did not pass</>}
             </div>
           )}
 
@@ -771,16 +768,16 @@ const QuizData = () => {
             {resultData.answers?.length > 0 && (
               <button
                 onClick={() => setShowReview(true)}
-                className="inline-flex items-center gap-1.5 py-2.5 px-5 bg-[color:var(--bg-hover)] text-[color:var(--text-primary)] border border-[color:var(--border)] rounded-lg font-medium text-[13px] hover:border-[color:var(--accent)] hover:text-[color:var(--accent)] transition-all"
+                className="inline-flex items-center gap-1.5 h-10 px-4 bg-transparent text-[color:var(--text-primary)] border border-[color:var(--border)] rounded-lg font-medium text-sm cursor-pointer hover:bg-[color:var(--bg-hover)] transition-colors duration-150"
               >
-                <FiCheckCircle /> Review Answers
+                <FiCheckCircle size={15} strokeWidth={1.6} /> Review answers
               </button>
             )}
-            <Link to={`/leaderboard/${id}`} className="inline-flex items-center gap-1.5 py-2.5 px-5 bg-[color:var(--accent)] text-white rounded-lg no-underline font-medium text-[13px] hover:bg-[color:var(--accent-hover)]">
-              <FiAward /> Leaderboard
+            <Link to={`/leaderboard/${id}`} className="inline-flex items-center gap-1.5 h-10 px-4 bg-[color:var(--btn-primary-bg)] text-[color:var(--btn-primary-text)] rounded-lg no-underline font-medium text-sm hover:bg-[color:var(--btn-primary-bg-hover)]">
+              <FiAward size={15} strokeWidth={1.6} /> Leaderboard
             </Link>
-            <Link to="/home" className="inline-flex items-center gap-1.5 py-2.5 px-5 bg-[color:var(--bg-hover)] text-[color:var(--text-primary)] border border-[color:var(--border)] rounded-lg no-underline font-medium text-[13px] hover:border-[color:var(--accent)] hover:text-[color:var(--accent)]">
-              <FiHome /> Back Home
+            <Link to="/home" className="inline-flex items-center gap-1.5 h-10 px-4 bg-transparent text-[color:var(--text-primary)] border border-[color:var(--border)] rounded-lg no-underline font-medium text-sm hover:bg-[color:var(--bg-hover)]">
+              <FiHome size={15} strokeWidth={1.6} /> Quizzes
             </Link>
           </div>
         </div>

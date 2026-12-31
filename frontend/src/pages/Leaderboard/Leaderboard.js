@@ -4,29 +4,29 @@ import { quizAPI } from "../../api";
 import { useAuth } from "../../context/UserContext";
 import LoadingSpinner from "../../components/LoadingSpinner";
 import PageHeader from "../../components/PageHeader";
-import { motion } from "framer-motion";
 import { FiAward, FiClock } from "react-icons/fi";
 import { formatTime } from "../../utils/styles";
 
-const MEDAL_COLORS = [
-    "from-yellow-400 to-amber-500 shadow-yellow-300/40",
-    "from-gray-300 to-gray-500 shadow-gray-400/40",
-    "from-amber-500 to-amber-700 shadow-amber-400/40",
-];
-
-const RankBadge = ({ rank }) => {
-    if (rank <= 3) {
+const RankCell = ({ rank }) => {
+    if (rank === 1) {
         return (
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-[13px] text-white bg-gradient-to-br shadow-lg ${MEDAL_COLORS[rank - 1]}`}>
+            <span className="w-6 h-6 rounded-sm bg-[color:var(--accent)] text-[color:var(--accent-ink)] font-mono text-xs font-medium inline-flex items-center justify-center tabular">
                 {rank}
-            </div>
+            </span>
         );
     }
-    return <span className="pl-2.5 text-[color:var(--text-muted)] font-medium text-sm">{rank}</span>;
+    if (rank <= 3) {
+        return (
+            <span className="w-6 h-6 rounded-sm bg-[color:var(--bg-hover)] border border-[color:var(--border)] text-[color:var(--text-primary)] font-mono text-xs font-medium inline-flex items-center justify-center tabular">
+                {rank}
+            </span>
+        );
+    }
+    return <span className="font-mono text-xs text-[color:var(--text-muted)] tabular pl-1.5">{rank}</span>;
 };
 
 const formatDate = (dateString) => {
-    if (!dateString) return "-";
+    if (!dateString) return "—";
     return new Date(dateString).toLocaleDateString();
 };
 
@@ -51,108 +51,97 @@ const Leaderboard = () => {
             setLeaderboard(sorted);
         } catch (error) {
             console.error("Error fetching leaderboard:", error);
-        } finally { setLoading(false); }
+        } finally {
+            setLoading(false);
+        }
     }, [id]);
 
-    useEffect(() => { fetchData(); }, [fetchData]);
+    useEffect(() => {
+        fetchData();
+    }, [fetchData]);
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-[color:var(--bg-primary)] p-6 max-sm:p-4">
+            <div className="min-h-screen bg-[color:var(--bg-primary)] p-6">
                 <LoadingSpinner />
             </div>
         );
     }
 
     return (
-        <div className="min-h-screen bg-[color:var(--bg-primary)] p-6 max-sm:p-4 relative overflow-hidden">
-            {/* Subtle BG */}
-            <div className="absolute top-0 left-0 right-0 h-64 bg-gradient-to-b from-[color:var(--accent)]/5 to-transparent pointer-events-none" />
+        <div className="min-h-screen bg-[color:var(--bg-primary)] px-4 sm:px-6 py-8">
+            <div className="max-w-[820px] mx-auto">
+                <PageHeader title="Leaderboard" subtitle={quizTitle} />
 
-            <div className="max-w-[760px] mx-auto relative z-10">
-                <PageHeader title="Leaderboard" />
-
-                <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5 }}
-                    className="bg-[color:var(--bg-card)]/80 backdrop-blur-lg border border-[color:var(--border)] rounded-2xl overflow-hidden shadow-soft"
-                >
-                    {/* Header */}
-                    <div className="p-7 text-center border-b border-[color:var(--border)] max-sm:p-5 bg-gradient-to-br from-[color:var(--accent)]/10 to-purple-500/5">
-                        <h1 className="flex items-center justify-center gap-2.5 text-2xl font-extrabold text-[color:var(--text-primary)] mb-2 max-sm:text-xl tracking-tight">
-                            <FiAward className="text-yellow-500 drop-shadow-[0_0_12px_rgba(234,179,8,0.5)]" />
-                            Leaderboard
-                        </h1>
-                        <p className="text-[color:var(--text-secondary)] text-sm font-medium">Top Champions for "<span className="text-[color:var(--accent)]">{quizTitle}</span>"</p>
-                    </div>
-
-                    {/* Board */}
+                <div className="bg-[color:var(--bg-card)] border border-[color:var(--border)] rounded-xl overflow-hidden">
                     {leaderboard.length === 0 ? (
-                        <div className="p-12 text-center max-sm:p-8">
-                            <div className="text-5xl mb-4 opacity-60">🏆</div>
-                            <h3 className="text-base font-bold text-[color:var(--text-primary)] mb-1.5">No champions yet!</h3>
-                            <p className="text-[color:var(--text-secondary)] text-[13px]">Be the first to take this quiz and claim the top spot.</p>
+                        <div className="py-16 px-6 text-center">
+                            <FiAward size={22} strokeWidth={1.6} className="mx-auto text-[color:var(--text-muted)] mb-3" />
+                            <h3 className="text-sm font-medium text-[color:var(--text-primary)] mb-1">No scores yet</h3>
+                            <p className="text-[color:var(--text-secondary)] text-[13px]">
+                                Be the first to submit this quiz and appear on the board.
+                            </p>
                         </div>
                     ) : (
                         <div>
-                            {/* Table Header */}
-                            <div className="grid grid-cols-[48px_1fr_80px_80px_80px] gap-2 px-4 py-3 bg-[color:var(--bg-primary)] border-b border-[color:var(--border)]">
-                                {["Rank", "Player", "Score", "Time", "Date"].map((h) => (
-                                    <div key={h} className="text-[11px] font-bold text-[color:var(--text-muted)] uppercase tracking-wider last:max-sm:hidden">{h}</div>
-                                ))}
+                            <div className="grid grid-cols-[52px_1fr_80px_88px_100px] max-sm:grid-cols-[44px_1fr_72px_72px] gap-2 px-5 py-3 bg-[color:var(--bg-secondary)]/60 border-b border-[color:var(--border)] text-xs font-medium text-[color:var(--text-muted)]">
+                                <div>Rank</div>
+                                <div>Student</div>
+                                <div className="text-right">Score</div>
+                                <div className="text-right">Time</div>
+                                <div className="text-right max-sm:hidden">Date</div>
                             </div>
 
-                            {/* Rows */}
                             {leaderboard.map((attempt, index) => {
                                 const username = attempt.username || attempt.user?.username;
                                 const isCurrentUser = user?.user?.username === username;
                                 const rank = index + 1;
 
                                 return (
-                                    <motion.div
+                                    <div
                                         key={attempt.id || index}
-                                        initial={{ opacity: 0, x: -20 }}
-                                        animate={{ opacity: 1, x: 0 }}
-                                        transition={{ delay: 0.1 + index * 0.05, duration: 0.4 }}
-                                        className={`grid grid-cols-[48px_1fr_80px_80px_80px] gap-2 items-center px-4 py-3.5 border-b border-[color:var(--border-light)] last:border-b-0 transition-colors ${isCurrentUser ? "bg-[color:var(--accent-light)] border-l-2 border-l-[color:var(--accent)]" : "hover:bg-[color:var(--bg-hover)]"
-                                            }`}
+                                        className={`grid grid-cols-[52px_1fr_80px_88px_100px] max-sm:grid-cols-[44px_1fr_72px_72px] gap-2 items-center px-5 py-3.5 border-b border-[color:var(--border-light)] last:border-b-0 ${
+                                            isCurrentUser
+                                                ? "bg-[color:var(--accent-light)]"
+                                                : "hover:bg-[color:var(--bg-hover)]/50 transition-colors duration-150"
+                                        }`}
                                     >
-                                        {/* Rank */}
-                                        <div className="flex items-center"><RankBadge rank={rank} /></div>
+                                        <div className="flex items-center">
+                                            <RankCell rank={rank} />
+                                        </div>
 
-                                        {/* Player */}
                                         <div className="flex items-center gap-2.5 min-w-0">
-                                            <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-[13px] shrink-0 text-white ${rank <= 3 ? `bg-gradient-to-br ${MEDAL_COLORS[rank - 1]}` : "bg-gradient-to-br from-[color:var(--accent)] to-purple-600"}`}>
+                                            <div className="w-7 h-7 rounded-full bg-[color:var(--bg-hover)] border border-[color:var(--border)] flex items-center justify-center font-medium text-xs shrink-0 text-[color:var(--text-primary)]">
                                                 {username ? username.charAt(0).toUpperCase() : "?"}
                                             </div>
-                                            <div className="min-w-0">
-                                                <span className="text-sm font-semibold text-[color:var(--text-primary)] truncate block">{username || "Unknown"}</span>
-                                                {isCurrentUser && <span className="text-[11px] text-[color:var(--accent)] font-semibold">You</span>}
+                                            <div className="min-w-0 flex items-center gap-2">
+                                                <span className="text-sm font-medium text-[color:var(--text-primary)] truncate">
+                                                    {username || "Unknown"}
+                                                </span>
+                                                {isCurrentUser && (
+                                                    <span className="text-[11px] font-mono text-[color:var(--accent)]">You</span>
+                                                )}
                                             </div>
                                         </div>
 
-                                        {/* Score */}
-                                        <div className="text-base font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-[color:var(--accent)] to-purple-500">
+                                        <div className={`text-right font-mono text-sm font-medium tabular ${rank === 1 ? "text-[color:var(--accent)]" : "text-[color:var(--text-primary)]"}`}>
                                             {attempt.score}%
                                         </div>
 
-                                        {/* Time */}
-                                        <div className="flex items-center gap-1 text-[13px] text-[color:var(--text-secondary)] font-medium">
-                                            <FiClock size={11} className="flex-shrink-0" />
+                                        <div className="flex items-center justify-end gap-1 font-mono text-xs tabular text-[color:var(--text-secondary)]">
+                                            <FiClock size={12} strokeWidth={1.6} className="text-[color:var(--text-muted)] shrink-0" />
                                             {formatTime(attempt.timeTakenSeconds || attempt.timeTaken)}
                                         </div>
 
-                                        {/* Date */}
-                                        <div className="text-xs text-[color:var(--text-muted)] max-sm:hidden">
+                                        <div className="text-right font-mono text-xs tabular text-[color:var(--text-muted)] max-sm:hidden">
                                             {formatDate(attempt.attemptedAt || attempt.completedAt)}
                                         </div>
-                                    </motion.div>
+                                    </div>
                                 );
                             })}
                         </div>
                     )}
-                </motion.div>
+                </div>
             </div>
         </div>
     );

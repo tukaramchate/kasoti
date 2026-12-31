@@ -256,12 +256,12 @@ const QuizStudents = () => {
                             <table className="w-full border-collapse">
                                 <thead>
                                     <tr>
-                                        <th className="text-left py-3 px-4 text-[11px] font-semibold text-[color:var(--text-muted)] uppercase tracking-wider border-b border-[color:var(--border)] bg-[color:var(--bg-primary)]">#</th>
-                                        <th className="text-left py-3 px-4 text-[11px] font-semibold text-[color:var(--text-muted)] uppercase tracking-wider border-b border-[color:var(--border)] bg-[color:var(--bg-primary)]">Student</th>
-                                        <th className="text-left py-3 px-4 text-[11px] font-semibold text-[color:var(--text-muted)] uppercase tracking-wider border-b border-[color:var(--border)] bg-[color:var(--bg-primary)]">Score</th>
-                                        <th className="text-left py-3 px-4 text-[11px] font-semibold text-[color:var(--text-muted)] uppercase tracking-wider border-b border-[color:var(--border)] bg-[color:var(--bg-primary)]">Marks</th>
-                                        <th className="text-left py-3 px-4 text-[11px] font-semibold text-[color:var(--text-muted)] uppercase tracking-wider border-b border-[color:var(--border)] bg-[color:var(--bg-primary)]">Time</th>
-                                        <th className="text-left py-3 px-4 text-[11px] font-semibold text-[color:var(--text-muted)] uppercase tracking-wider border-b border-[color:var(--border)] bg-[color:var(--bg-primary)] max-sm:hidden">Date</th>
+                                        <th className="text-left py-3 px-4 text-xs font-medium text-[color:var(--text-muted)] border-b border-[color:var(--border)] bg-[color:var(--bg-secondary)]/60">#</th>
+                                        <th className="text-left py-3 px-4 text-xs font-medium text-[color:var(--text-muted)] border-b border-[color:var(--border)] bg-[color:var(--bg-secondary)]/60">Student</th>
+                                        <th className="text-right py-3 px-4 text-xs font-medium text-[color:var(--text-muted)] border-b border-[color:var(--border)] bg-[color:var(--bg-secondary)]/60">Score</th>
+                                        <th className="text-right py-3 px-4 text-xs font-medium text-[color:var(--text-muted)] border-b border-[color:var(--border)] bg-[color:var(--bg-secondary)]/60">Marks</th>
+                                        <th className="text-right py-3 px-4 text-xs font-medium text-[color:var(--text-muted)] border-b border-[color:var(--border)] bg-[color:var(--bg-secondary)]/60">Time</th>
+                                        <th className="text-right py-3 px-4 text-xs font-medium text-[color:var(--text-muted)] border-b border-[color:var(--border)] bg-[color:var(--bg-secondary)]/60 max-sm:hidden">Date</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -270,25 +270,25 @@ const QuizStudents = () => {
 
                                         return (
                                             <tr key={attempt.id || index} className="transition-all hover:bg-[color:var(--bg-hover)]">
-                                                <td className="py-3.5 px-4 border-b border-[color:var(--border-light)] text-sm w-14">
-                                                    <span className="pl-2.5">{index + 1}</span>
+                                                <td className="py-3.5 px-4 border-b border-[color:var(--border-light)] text-xs font-mono tabular text-[color:var(--text-muted)] w-12">
+                                                    {index + 1}
                                                 </td>
                                                 <td className="py-3.5 px-4 border-b border-[color:var(--border-light)] text-sm">
                                                     <div className="flex items-center gap-2.5">
-                                                        <div className="w-8 h-8 bg-[color:var(--accent)] rounded-full flex items-center justify-center text-white font-semibold text-[13px] shrink-0">
+                                                        <div className="w-7 h-7 bg-[color:var(--bg-hover)] border border-[color:var(--border)] rounded-full flex items-center justify-center text-[color:var(--text-primary)] font-medium text-xs shrink-0">
                                                             {username ? username.charAt(0).toUpperCase() : "?"}
                                                         </div>
-                                                        <span>{username || "Unknown"}</span>
+                                                        <span className="font-medium text-[color:var(--text-primary)]">{username || "Unknown"}</span>
                                                     </div>
                                                 </td>
-                                                <td className={`py-3.5 px-4 border-b border-[color:var(--border-light)] text-base font-bold ${getScoreColor(attempt.score, quizInfo?.passPercentage)}`}>
+                                                <td className={`py-3.5 px-4 border-b border-[color:var(--border-light)] text-right text-sm font-mono font-medium tabular ${getScoreColor(attempt.score, quizInfo?.passPercentage)}`}>
                                                     {attempt.score}%
                                                 </td>
-                                                <td className="py-3.5 px-4 border-b border-[color:var(--border-light)] text-[color:var(--text-secondary)]">
-                                                    {attempt.marksObtained || '-'}/{attempt.totalMarks || '-'}
+                                                <td className="py-3.5 px-4 border-b border-[color:var(--border-light)] text-right font-mono text-xs tabular text-[color:var(--text-secondary)]">
+                                                    {attempt.marksObtained || '—'}/{attempt.totalMarks || '—'}
                                                 </td>
-                                                <td className="py-3.5 px-4 border-b border-[color:var(--border-light)] text-[13px] text-[color:var(--text-secondary)]">{formatTime(attempt.timeTakenSeconds || attempt.timeTaken)}</td>
-                                                <td className="py-3.5 px-4 border-b border-[color:var(--border-light)] text-xs text-[color:var(--text-muted)] max-sm:hidden">{formatDate(attempt.attemptedAt)}</td>
+                                                <td className="py-3.5 px-4 border-b border-[color:var(--border-light)] text-right font-mono text-xs tabular text-[color:var(--text-secondary)]">{formatTime(attempt.timeTakenSeconds || attempt.timeTaken)}</td>
+                                                <td className="py-3.5 px-4 border-b border-[color:var(--border-light)] text-right font-mono text-xs tabular text-[color:var(--text-muted)] max-sm:hidden">{formatDate(attempt.attemptedAt)}</td>
                                             </tr>
                                         );
                                     })}
@@ -309,7 +309,7 @@ const QuizStudents = () => {
                             ) : pendingEvals.length === 0 ? (
                                 <div className="py-12 text-center">
                                     <FiCheckCircle className="mx-auto text-[40px] text-[color:var(--success)] mb-3" />
-                                    <h3 className="text-base text-[color:var(--text-primary)] mb-1.5">All caught up!</h3>
+                                    <h3 className="text-sm font-medium text-[color:var(--text-primary)] mb-1">All caught up</h3>
                                     <p className="text-[color:var(--text-secondary)] text-[13px]">No descriptive answers waiting for evaluation.</p>
                                 </div>
                             ) : (
@@ -323,7 +323,7 @@ const QuizStudents = () => {
                                             <div key={answer.id} className="bg-[color:var(--bg-primary)] border border-[color:var(--border)] rounded-xl p-5">
                                                 <div className="flex items-start justify-between mb-3 flex-wrap gap-2">
                                                     <div>
-                                                        <span className="text-[10px] px-2 py-0.5 rounded bg-[color:var(--accent-light)] text-[color:var(--accent)] font-semibold uppercase">Descriptive</span>
+                                                        <span className="text-xs px-2 py-0.5 rounded-sm bg-[color:var(--bg-hover)] text-[color:var(--text-secondary)] font-mono">Descriptive</span>
                                                         {answer.username && (
                                                             <span className="ml-2 text-xs text-[color:var(--text-muted)]">by {answer.username}</span>
                                                         )}

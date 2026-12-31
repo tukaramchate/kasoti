@@ -1,4 +1,5 @@
 import React from "react";
+import { FiAlertTriangle } from "react-icons/fi";
 
 /**
  * WebcamPreview — small live camera thumbnail shown during a proctored exam.
@@ -50,9 +51,10 @@ const WebcamPreview = ({ videoRef, warningCount, warningLimit, isTerminated, isA
 
       {/* Warning badge */}
       {warningCount > 0 && !isTerminated && (
-        <div className="absolute bottom-1 right-1 bg-black/60 rounded px-1 py-0.5">
-          <span className="text-yellow-300 text-[9px] font-bold">
-            ⚠ {warningCount}/{warningLimit}
+        <div className="absolute bottom-1 right-1 bg-black/70 rounded-sm px-1.5 py-0.5 flex items-center gap-1">
+          <FiAlertTriangle size={9} className="text-amber-300" />
+          <span className="text-amber-300 text-[9px] font-mono font-medium tabular">
+            {warningCount}/{warningLimit}
           </span>
         </div>
       )}

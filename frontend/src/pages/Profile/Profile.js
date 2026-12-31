@@ -6,14 +6,9 @@ import { toast } from "react-toastify";
 import PageHeader from "../../components/PageHeader";
 import LoadingSpinner from "../../components/LoadingSpinner";
 import PasswordInput from "../../components/PasswordInput";
-import { motion, AnimatePresence } from "framer-motion";
-import { FiBookOpen, FiActivity, FiAward, FiTrendingUp, FiEdit2, FiLock, FiSave, FiX, FiChevronLeft, FiChevronRight } from "react-icons/fi";
+import StatsCard from "../../components/StatsCard";
+import { FiEdit2, FiLock, FiSave, FiX, FiChevronLeft, FiChevronRight } from "react-icons/fi";
 import { inputStyles, getScoreTextClass } from "../../utils/styles";
-
-const itemVariants = {
-    hidden: { opacity: 0, y: 15 },
-    visible: (i) => ({ opacity: 1, y: 0, transition: { delay: i * 0.06, duration: 0.4 } }),
-};
 
 const Profile = () => {
     const { user, setUser } = useAuth();
@@ -51,10 +46,14 @@ const Profile = () => {
             }
         } catch (error) {
             console.error("Error fetching profile data:", error);
-        } finally { setLoading(false); }
+        } finally {
+            setLoading(false);
+        }
     }, [isTeacher, attemptPage, setUser]);
 
-    useEffect(() => { fetchProfileData(); }, [fetchProfileData]);
+    useEffect(() => {
+        fetchProfileData();
+    }, [fetchProfileData]);
 
     const startEditing = () => {
         setEditName(currentUser?.name || "");
@@ -68,12 +67,19 @@ const Profile = () => {
         if (!editEmail.trim() || !editEmail.includes("@")) { toast.error("Please enter a valid email"); return; }
         setSaving(true);
         try {
-            const response = await profileAPI.updateProfile({ name: editName.trim(), email: editEmail.trim(), phone: editPhone ? editPhone.trim() : null });
+            const response = await profileAPI.updateProfile({
+                name: editName.trim(),
+                email: editEmail.trim(),
+                phone: editPhone ? editPhone.trim() : null,
+            });
             setUser({ ...user, user: { ...currentUser, ...response.data } });
             setEditing(false);
-            toast.success("Profile updated successfully");
-        } catch (error) { toast.error(error.response?.data?.message || "Failed to update profile"); }
-        finally { setSaving(false); }
+            toast.success("Profile updated");
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Failed to update profile");
+        } finally {
+            setSaving(false);
+        }
     };
 
     const handleChangePassword = async (e) => {
@@ -84,20 +90,24 @@ const Profile = () => {
         setChangingPassword(true);
         try {
             const response = await profileAPI.changePassword(currentPassword, newPassword);
-            // The old token stops working after a password change; keep this session with the new one
             if (response.data?.token) {
                 setUser((prev) => ({ ...prev, token: response.data.token }));
             }
-            toast.success("Password changed successfully");
+            toast.success("Password changed");
             setShowPasswordForm(false);
-            setCurrentPassword(""); setNewPassword(""); setConfirmPassword("");
-        } catch (error) { toast.error(error.response?.data?.message || "Failed to change password"); }
-        finally { setChangingPassword(false); }
+            setCurrentPassword("");
+            setNewPassword("");
+            setConfirmPassword("");
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Failed to change password");
+        } finally {
+            setChangingPassword(false);
+        }
     };
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-[color:var(--bg-primary)] p-4 sm:p-6 max-w-[860px] mx-auto">
+            <div className="min-h-screen bg-[color:var(--bg-primary)] p-4 sm:p-6 max-w-[880px] mx-auto">
                 <LoadingSpinner />
             </div>
         );
@@ -110,133 +120,145 @@ const Profile = () => {
         : totalItems > 0 ? Math.round(safeData.reduce((acc, s) => acc + (s.score || 0), 0) / totalItems) : 0;
     const tertiaryStat = isTeacher ? null : safeData.filter((s) => s.score >= 80).length;
 
-    const statCards = [
-        { icon: <FiBookOpen />, value: totalItems, label: isTeacher ? "Quizzes Created" : "Quizzes Taken", bg: "bg-[color:var(--accent-light)]", color: "text-[color:var(--accent)]" },
-        { icon: isTeacher ? <FiActivity /> : <FiTrendingUp />, value: `${secondaryStat}${!isTeacher ? "%" : ""}`, label: isTeacher ? "Total Questions" : "Avg Score", bg: "bg-[color:var(--success-light)]", color: "text-[color:var(--success)]" },
-        ...(!isTeacher ? [{ icon: <FiAward />, value: tertiaryStat, label: "Distinctions", bg: "bg-[color:var(--warning-light)]", color: "text-[color:var(--warning)]" }] : []),
-    ];
-
     return (
-        <div className="min-h-screen bg-[color:var(--bg-primary)] p-4 sm:p-6 max-w-[860px] mx-auto relative">
-            <div className="absolute top-0 left-0 right-0 h-48 bg-gradient-to-b from-[color:var(--accent)]/5 to-transparent pointer-events-none" />
-            <PageHeader title="My Profile" />
+        <div className="min-h-screen bg-[color:var(--bg-primary)] px-4 sm:px-6 py-8">
+            <div className="max-w-[880px] mx-auto">
+                <PageHeader title="Profile" />
 
-            {/* User Info Card */}
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}
-                className="flex flex-col sm:flex-row items-center sm:items-start gap-5 bg-[color:var(--bg-card)]/80 backdrop-blur-lg border border-[color:var(--border)] rounded-2xl p-6 sm:p-7 mb-5 text-center sm:text-left shadow-soft"
-            >
-                <div className="w-[72px] h-[72px] bg-gradient-to-br from-[color:var(--accent)] to-purple-600 rounded-full flex items-center justify-center text-white text-[28px] font-extrabold flex-shrink-0 shadow-glow">
-                    {currentUser?.username?.charAt(0).toUpperCase()}
-                </div>
-                <div className="flex-1">
-                    {editing ? (
-                        <div className="flex flex-col gap-3">
-                            <div className="flex flex-col gap-2">
-                                <input type="text" className={inputStyles} placeholder="Full Name" value={editName} onChange={(e) => setEditName(e.target.value)} />
-                                <input type="email" className={inputStyles} placeholder="Email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} />
-                                <input type="tel" className={inputStyles} placeholder="Phone (optional)" value={editPhone} onChange={(e) => setEditPhone(e.target.value)} />
+                {/* Account Card */}
+                <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 bg-[color:var(--bg-card)] border border-[color:var(--border)] rounded-xl p-6 mb-5 text-center sm:text-left">
+                    <div className="w-16 h-16 bg-[color:var(--bg-hover)] border border-[color:var(--border)] rounded-full flex items-center justify-center text-[color:var(--text-primary)] text-2xl font-medium flex-shrink-0">
+                        {currentUser?.username?.charAt(0).toUpperCase()}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                        {editing ? (
+                            <div className="flex flex-col gap-3">
+                                <div className="flex flex-col gap-2">
+                                    <input type="text" className={inputStyles} placeholder="Full name" value={editName} onChange={(e) => setEditName(e.target.value)} />
+                                    <input type="email" className={inputStyles} placeholder="Email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} />
+                                    <input type="tel" className={inputStyles} placeholder="Phone (optional)" value={editPhone} onChange={(e) => setEditPhone(e.target.value)} />
+                                </div>
+                                <div className="flex gap-2 justify-center sm:justify-start">
+                                    <button
+                                        className="inline-flex items-center gap-1.5 h-9 px-4 bg-[color:var(--btn-primary-bg)] text-[color:var(--btn-primary-text)] border-none rounded-lg font-sans text-sm font-medium cursor-pointer transition-colors duration-150 hover:bg-[color:var(--btn-primary-bg-hover)] disabled:opacity-50"
+                                        onClick={handleSaveProfile}
+                                        disabled={saving}
+                                    >
+                                        <FiSave size={14} /> {saving ? "Saving..." : "Save"}
+                                    </button>
+                                    <button
+                                        className="inline-flex items-center gap-1.5 h-9 px-4 bg-transparent text-[color:var(--text-secondary)] border border-[color:var(--border)] rounded-lg font-sans text-sm font-medium cursor-pointer transition-colors duration-150 hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-primary)]"
+                                        onClick={() => setEditing(false)}
+                                    >
+                                        <FiX size={14} /> Cancel
+                                    </button>
+                                </div>
                             </div>
-                            <div className="flex gap-2 justify-center sm:justify-start">
-                                <button className="flex items-center gap-1.5 py-2 px-4 bg-gradient-to-r from-[color:var(--accent)] to-purple-600 text-white border-none rounded-xl font-sans text-[13px] font-semibold cursor-pointer transition-all hover:shadow-glow hover:-translate-y-0.5 disabled:opacity-50 disabled:translate-y-0"
-                                    onClick={handleSaveProfile} disabled={saving}>
-                                    <FiSave /> {saving ? "Saving..." : "Save"}
-                                </button>
-                                <button className="flex items-center gap-1.5 py-2 px-4 bg-[color:var(--bg-hover)] text-[color:var(--text-secondary)] border border-[color:var(--border)] rounded-xl font-sans text-[13px] font-medium cursor-pointer transition-all hover:border-[color:var(--danger)] hover:text-[color:var(--danger)]"
-                                    onClick={() => setEditing(false)}>
-                                    <FiX /> Cancel
-                                </button>
-                            </div>
+                        ) : (
+                            <>
+                                <h2 className="text-xl font-medium text-[color:var(--text-primary)] mb-0.5">
+                                    {currentUser?.name || currentUser?.username}
+                                </h2>
+                                <div className="text-[color:var(--text-secondary)] text-sm mb-1">
+                                    {currentUser?.email || "—"}
+                                </div>
+                                {currentUser?.phone && (
+                                    <div className="text-[color:var(--text-muted)] text-[13px] font-mono tabular mb-2">
+                                        {currentUser.phone}
+                                    </div>
+                                )}
+                                <span className="inline-block mt-1 py-0.5 px-2.5 bg-[color:var(--bg-hover)] text-[color:var(--text-secondary)] rounded-md text-xs font-medium">
+                                    {isTeacher ? "Teacher" : "Student"}
+                                </span>
+                            </>
+                        )}
+                    </div>
+                    {!editing && (
+                        <div className="flex gap-2 flex-shrink-0">
+                            <button
+                                className="w-9 h-9 bg-transparent border border-[color:var(--border)] rounded-lg cursor-pointer text-[color:var(--text-secondary)] flex items-center justify-center transition-colors duration-150 hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-primary)]"
+                                onClick={startEditing}
+                                title="Edit profile"
+                                aria-label="Edit profile"
+                            >
+                                <FiEdit2 size={15} strokeWidth={1.6} />
+                            </button>
+                            <button
+                                className="w-9 h-9 bg-transparent border border-[color:var(--border)] rounded-lg cursor-pointer text-[color:var(--text-secondary)] flex items-center justify-center transition-colors duration-150 hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-primary)]"
+                                onClick={() => setShowPasswordForm(!showPasswordForm)}
+                                title="Change password"
+                                aria-label="Change password"
+                            >
+                                <FiLock size={15} strokeWidth={1.6} />
+                            </button>
                         </div>
-                    ) : (
-                        <>
-                            <h2 className="text-[22px] font-extrabold text-[color:var(--text-primary)] mb-0.5 tracking-tight">{currentUser?.name || currentUser?.username}</h2>
-                            <div className="text-[color:var(--text-secondary)] text-[13px] mb-2.5 font-medium">{currentUser?.email || "user@example.com"}</div>
-                            {currentUser?.phone && <div className="text-[color:var(--text-secondary)] text-[13px] mb-2.5">{currentUser.phone}</div>}
-                            <span className="inline-block py-1 px-3 bg-[color:var(--accent-light)] text-[color:var(--accent)] rounded-full text-[11px] font-bold tracking-wide uppercase">
-                                {isTeacher ? "Teacher Account" : "Student Account"}
-                            </span>
-                        </>
                     )}
                 </div>
-                {!editing && (
-                    <div className="flex gap-1.5 flex-shrink-0">
-                        <button className="w-9 h-9 bg-transparent border border-[color:var(--border)] rounded-xl cursor-pointer text-[color:var(--text-secondary)] text-[15px] flex items-center justify-center transition-all hover:border-[color:var(--accent)] hover:text-[color:var(--accent)] hover:bg-[color:var(--accent-light)] hover:shadow-sm"
-                            onClick={startEditing} title="Edit Profile"><FiEdit2 /></button>
-                        <button className="w-9 h-9 bg-transparent border border-[color:var(--border)] rounded-xl cursor-pointer text-[color:var(--text-secondary)] text-[15px] flex items-center justify-center transition-all hover:border-[color:var(--accent)] hover:text-[color:var(--accent)] hover:bg-[color:var(--accent-light)] hover:shadow-sm"
-                            onClick={() => setShowPasswordForm(!showPasswordForm)} title="Change Password"><FiLock /></button>
-                    </div>
-                )}
-            </motion.div>
 
-            {/* Change Password Form */}
-            <AnimatePresence>
+                {/* Change Password Form */}
                 {showPasswordForm && (
-                    <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.3 }}
-                        className="bg-[color:var(--bg-card)]/80 backdrop-blur-lg border border-[color:var(--border)] rounded-2xl p-5 mb-5 overflow-hidden"
-                    >
-                        <h3 className="flex items-center gap-2 text-base font-bold text-[color:var(--text-primary)] mb-4"><FiLock className="text-[color:var(--accent)]" /> Change Password</h3>
-                        <form className="flex flex-col gap-2.5" onSubmit={handleChangePassword}>
+                    <div className="bg-[color:var(--bg-card)] border border-[color:var(--border)] rounded-xl p-6 mb-5">
+                        <h3 className="text-base font-medium text-[color:var(--text-primary)] mb-4">Change password</h3>
+                        <form className="flex flex-col gap-3 max-w-md" onSubmit={handleChangePassword}>
                             <PasswordInput className={inputStyles} placeholder="Current password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
-                            <PasswordInput className={inputStyles} placeholder="New password (min 8 chars)" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+                            <PasswordInput className={inputStyles} placeholder="New password (at least 8 characters)" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
                             <PasswordInput className={inputStyles} placeholder="Confirm new password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
                             <div className="flex gap-2 mt-1">
-                                <button type="submit" className="flex items-center gap-1.5 py-2 px-4 bg-gradient-to-r from-[color:var(--accent)] to-purple-600 text-white border-none rounded-xl font-sans text-[13px] font-semibold cursor-pointer transition-all hover:shadow-glow hover:-translate-y-0.5 disabled:opacity-50 disabled:translate-y-0"
-                                    disabled={changingPassword}><FiSave /> {changingPassword ? "Changing..." : "Change Password"}</button>
-                                <button type="button" className="flex items-center gap-1.5 py-2 px-4 bg-[color:var(--bg-hover)] text-[color:var(--text-secondary)] border border-[color:var(--border)] rounded-xl font-sans text-[13px] font-medium cursor-pointer transition-all hover:border-[color:var(--danger)] hover:text-[color:var(--danger)]"
-                                    onClick={() => { setShowPasswordForm(false); setCurrentPassword(""); setNewPassword(""); setConfirmPassword(""); }}><FiX /> Cancel</button>
+                                <button
+                                    type="submit"
+                                    className="inline-flex items-center gap-1.5 h-9 px-4 bg-[color:var(--btn-primary-bg)] text-[color:var(--btn-primary-text)] border-none rounded-lg font-sans text-sm font-medium cursor-pointer transition-colors duration-150 hover:bg-[color:var(--btn-primary-bg-hover)] disabled:opacity-50"
+                                    disabled={changingPassword}
+                                >
+                                    <FiSave size={14} /> {changingPassword ? "Saving..." : "Update password"}
+                                </button>
+                                <button
+                                    type="button"
+                                    className="inline-flex items-center gap-1.5 h-9 px-4 bg-transparent text-[color:var(--text-secondary)] border border-[color:var(--border)] rounded-lg font-sans text-sm font-medium cursor-pointer transition-colors duration-150 hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-primary)]"
+                                    onClick={() => { setShowPasswordForm(false); setCurrentPassword(""); setNewPassword(""); setConfirmPassword(""); }}
+                                >
+                                    <FiX size={14} /> Cancel
+                                </button>
                             </div>
                         </form>
-                    </motion.div>
+                    </div>
                 )}
-            </AnimatePresence>
 
-            {/* Stats Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3.5 mb-5">
-                {statCards.map((stat, i) => (
-                    <motion.div key={stat.label} custom={i} variants={itemVariants} initial="hidden" animate="visible"
-                        className="flex items-center gap-3.5 bg-[color:var(--bg-card)]/80 backdrop-blur-lg border border-[color:var(--border)] rounded-2xl p-[18px] hover:shadow-glow hover:-translate-y-1 transition-all duration-300 hover:border-[color:var(--accent-subtle)] group relative overflow-hidden"
-                    >
-                        <div className="absolute inset-0 bg-gradient-to-br from-[color:var(--accent)]/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                        <div className={`w-11 h-11 rounded-xl flex items-center justify-center text-lg flex-shrink-0 relative z-10 ${stat.bg} ${stat.color}`}>{stat.icon}</div>
-                        <div className="flex flex-col relative z-10">
-                            <span className="text-[22px] font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-[color:var(--text-primary)] to-[color:var(--text-secondary)]">{stat.value}</span>
-                            <span className="text-xs font-semibold text-[color:var(--text-secondary)] uppercase tracking-wide">{stat.label}</span>
-                        </div>
-                    </motion.div>
-                ))}
-            </div>
+                {/* Stats */}
+                <div className={`grid grid-cols-1 ${isTeacher ? "sm:grid-cols-2" : "sm:grid-cols-3"} gap-4 mb-5`}>
+                    <StatsCard label={isTeacher ? "Quizzes created" : "Quizzes taken"} value={totalItems} />
+                    <StatsCard
+                        label={isTeacher ? "Total questions" : "Average score"}
+                        value={`${secondaryStat}${!isTeacher ? "%" : ""}`}
+                    />
+                    {!isTeacher && <StatsCard label="Scores 80%+" value={tertiaryStat} />}
+                </div>
 
-            {/* Activity / List Section */}
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3, duration: 0.5 }}
-                className="bg-[color:var(--bg-card)]/80 backdrop-blur-lg border border-[color:var(--border)] rounded-2xl p-5 shadow-soft"
-            >
-                <h3 className="flex items-center gap-2 text-base font-bold text-[color:var(--text-primary)] mb-4">
-                    {isTeacher ? <><FiBookOpen className="text-[color:var(--accent)]" /> My Quizzes</> : <><FiActivity className="text-[color:var(--accent)]" /> Recent Activity</>}
-                </h3>
+                {/* Activity List */}
+                <div className="bg-[color:var(--bg-card)] border border-[color:var(--border)] rounded-xl p-6">
+                    <h3 className="text-base font-medium text-[color:var(--text-primary)] mb-4">
+                        {isTeacher ? "My quizzes" : "Recent attempts"}
+                    </h3>
 
-                <div className="flex flex-col gap-2">
-                    {safeData.length === 0 ? (
-                        <p className="text-center py-9 px-5 text-[color:var(--text-muted)] text-[13px]">No activity yet.</p>
-                    ) : (
-                        safeData.map((item, index) => (
-                            <motion.div
-                                key={item.id || index}
-                                custom={index}
-                                variants={itemVariants}
-                                initial="hidden"
-                                animate="visible"
-                                className={`flex flex-col sm:flex-row justify-between items-center gap-2 p-3.5 bg-[color:var(--bg-primary)] border border-[color:var(--border)] rounded-xl transition-all duration-200 hover:border-[color:var(--accent-subtle)] hover:shadow-sm text-center sm:text-left ${isTeacher ? "cursor-pointer" : ""}`}
-                                onClick={() => isTeacher && navigate(`/quiz/${item.id}/students`)}
-                            >
-                                <div>
-                                    <h4 className="text-sm font-semibold text-[color:var(--text-primary)] mb-0.5">{item.title || item.quizTitle || item.quiz?.title || "Untitled Quiz"}</h4>
-                                    <span className="text-xs text-[color:var(--text-muted)]">
-                                        {isTeacher
-                                            ? (
-                                                <div className="flex items-center gap-1.5 mt-1" onClick={(e) => e.stopPropagation()}>
-                                                    <span>{item.questionCount || item.questions?.length || 0} Questions •</span>
-                                                    <select 
-                                                        className="bg-transparent border border-[color:var(--border)] rounded text-xs px-1 py-0.5 outline-none cursor-pointer hover:border-[color:var(--accent)]"
+                    <div className="flex flex-col">
+                        {safeData.length === 0 ? (
+                            <p className="text-center py-10 text-[color:var(--text-muted)] text-sm">No activity yet.</p>
+                        ) : (
+                            safeData.map((item, index) => (
+                                <div
+                                    key={item.id || index}
+                                    className={`flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 py-3.5 border-b border-[color:var(--border-light)] last:border-b-0 ${isTeacher ? "cursor-pointer hover:bg-[color:var(--bg-hover)]/40 -mx-2 px-2 rounded-lg transition-colors duration-150" : ""}`}
+                                    onClick={() => isTeacher && navigate(`/quiz/${item.id}/students`)}
+                                >
+                                    <div className="min-w-0">
+                                        <h4 className="text-sm font-medium text-[color:var(--text-primary)] mb-0.5 truncate">
+                                            {item.title || item.quizTitle || item.quiz?.title || "Untitled quiz"}
+                                        </h4>
+                                        <div className="text-xs text-[color:var(--text-muted)] font-mono tabular">
+                                            {isTeacher ? (
+                                                <div className="flex items-center gap-2 mt-1" onClick={(e) => e.stopPropagation()}>
+                                                    <span>{item.questionCount || item.questions?.length || 0} questions</span>
+                                                    <select
+                                                        className="bg-[color:var(--bg-input)] border border-[color:var(--border)] rounded-md text-xs px-2 py-0.5 outline-none cursor-pointer font-sans text-[color:var(--text-secondary)] focus:border-[color:var(--accent)]"
                                                         value={item.status || "DRAFT"}
                                                         onChange={async (e) => {
                                                             try {
@@ -248,38 +270,47 @@ const Profile = () => {
                                                             }
                                                         }}
                                                     >
-                                                        <option value="DRAFT">DRAFT</option>
-                                                        <option value="PUBLISHED">PUBLISHED</option>
-                                                        <option value="CLOSED">CLOSED</option>
+                                                        <option value="DRAFT">Draft</option>
+                                                        <option value="PUBLISHED">Published</option>
+                                                        <option value="CLOSED">Closed</option>
                                                     </select>
                                                 </div>
-                                            )
-                                            : `Completed ${item.attemptedAt ? new Date(item.attemptedAt).toLocaleDateString() : ""}`}
-                                    </span>
+                                            ) : (
+                                                `Completed ${item.attemptedAt ? new Date(item.attemptedAt).toLocaleDateString() : "—"}`
+                                            )}
+                                        </div>
+                                    </div>
+                                    <div className={`font-mono text-sm font-medium tabular shrink-0 ${!isTeacher ? getScoreTextClass(item.score) : "text-[color:var(--text-secondary)] font-sans"}`}>
+                                        {isTeacher ? "View students" : `${item.score}%`}
+                                    </div>
                                 </div>
-                                <div className={`text-lg font-extrabold ${!isTeacher ? getScoreTextClass(item.score) : ""}`}>
-                                    {isTeacher ? (
-                                        <span className="text-sm text-[color:var(--accent)] font-semibold">View Students →</span>
-                                    ) : (
-                                        <>{item.score}%</>
-                                    )}
-                                </div>
-                            </motion.div>
-                        ))
+                            ))
+                        )}
+                    </div>
+
+                    {!isTeacher && attemptTotalPages > 1 && (
+                        <div className="flex justify-center items-center gap-3 pt-4 border-t border-[color:var(--border-light)] mt-4">
+                            <button
+                                className="inline-flex items-center gap-1 h-9 px-3 bg-[color:var(--bg-card)] border border-[color:var(--border)] text-[color:var(--text-secondary)] rounded-lg font-sans text-sm cursor-pointer transition-colors duration-150 hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-primary)] disabled:opacity-40 disabled:cursor-not-allowed"
+                                onClick={() => setAttemptPage((p) => Math.max(0, p - 1))}
+                                disabled={attemptPage === 0}
+                            >
+                                <FiChevronLeft size={15} /> Prev
+                            </button>
+                            <span className="font-mono text-xs tabular text-[color:var(--text-muted)]">
+                                {attemptPage + 1} / {attemptTotalPages}
+                            </span>
+                            <button
+                                className="inline-flex items-center gap-1 h-9 px-3 bg-[color:var(--bg-card)] border border-[color:var(--border)] text-[color:var(--text-secondary)] rounded-lg font-sans text-sm cursor-pointer transition-colors duration-150 hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-primary)] disabled:opacity-40 disabled:cursor-not-allowed"
+                                onClick={() => setAttemptPage((p) => Math.min(attemptTotalPages - 1, p + 1))}
+                                disabled={attemptPage >= attemptTotalPages - 1}
+                            >
+                                Next <FiChevronRight size={15} />
+                            </button>
+                        </div>
                     )}
                 </div>
-
-                {/* Pagination */}
-                {!isTeacher && attemptTotalPages > 1 && (
-                    <div className="flex justify-center items-center gap-4 pt-4 border-t border-[color:var(--border-light)] mt-4">
-                        <button className="flex items-center gap-1 py-2 px-3.5 bg-[color:var(--bg-primary)] border border-[color:var(--border)] text-[color:var(--text-secondary)] rounded-xl font-sans text-[13px] cursor-pointer transition-all hover:border-[color:var(--accent)] hover:text-[color:var(--accent)] disabled:opacity-40 disabled:cursor-not-allowed"
-                            onClick={() => setAttemptPage((p) => Math.max(0, p - 1))} disabled={attemptPage === 0}><FiChevronLeft /> Prev</button>
-                        <span className="text-[13px] text-[color:var(--text-muted)]">Page {attemptPage + 1} of {attemptTotalPages}</span>
-                        <button className="flex items-center gap-1 py-2 px-3.5 bg-[color:var(--bg-primary)] border border-[color:var(--border)] text-[color:var(--text-secondary)] rounded-xl font-sans text-[13px] cursor-pointer transition-all hover:border-[color:var(--accent)] hover:text-[color:var(--accent)] disabled:opacity-40 disabled:cursor-not-allowed"
-                            onClick={() => setAttemptPage((p) => Math.min(attemptTotalPages - 1, p + 1))} disabled={attemptPage >= attemptTotalPages - 1}>Next <FiChevronRight /></button>
-                    </div>
-                )}
-            </motion.div>
+            </div>
         </div>
     );
 };

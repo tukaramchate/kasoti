@@ -1,14 +1,15 @@
 import React from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/UserContext";
 import { useTheme } from "../context/ThemeContext";
 import { FiMoon, FiSun, FiLogOut, FiHome, FiGrid, FiShield } from "react-icons/fi";
-import { motion } from "framer-motion";
+import BrandMark from "./BrandMark";
 
 const Navbar = () => {
   const { user, logout } = useAuth();
   const { darkMode, toggleTheme } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const currentUser = user?.user;
   const isTeacher = currentUser?.role === "TEACHER" || currentUser?.is_teacher;
@@ -19,95 +20,80 @@ const Navbar = () => {
     navigate("/");
   };
 
+  const navItemClass = (path) => {
+    const active = location.pathname === path;
+    return `flex items-center gap-2 h-9 px-3 no-underline text-sm font-medium rounded-lg transition-colors duration-150 ${
+      active
+        ? "bg-[color:var(--bg-hover)] text-[color:var(--text-primary)]"
+        : "text-[color:var(--text-secondary)] hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-primary)]"
+    }`;
+  };
+
   return (
-    <motion.nav
-      initial={{ y: -100 }}
-      animate={{ y: 0 }}
-      transition={{ duration: 0.5, ease: "easeOut" }}
-      className="sticky top-0 z-50 bg-[color:var(--bg-card)]/80 backdrop-blur-2xl border-b border-[color:var(--border)] shadow-soft"
-    >
-      <div className="absolute bottom-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-[color:var(--accent)]/30 to-transparent" />
-      <div className="max-w-[1280px] mx-auto flex items-center justify-between px-4 sm:px-6 h-16 relative">
-        {/* Left: Logo */}
-        <Link to="/home" className="flex items-center gap-2 no-underline shrink-0">
-          <img
-            src="/assets/kasoti-logo.png"
-            alt="Kasoti"
-            className="h-8 rounded-sm object-contain"
-            onError={(e) => {
-              e.target.style.display = "none";
-            }}
-          />
+    <nav className="sticky top-0 z-50 bg-[color:var(--bg-card)] border-b border-[color:var(--border)]">
+      <div className="max-w-[1440px] mx-auto flex items-center justify-between px-4 sm:px-6 h-16">
+        {/* Left: Brand */}
+        <Link to="/home" className="no-underline shrink-0 flex items-center">
+          <BrandMark />
         </Link>
 
         {/* Right: Actions */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
-          {/* Home */}
-          <Link
-            to="/home"
-            className="flex items-center gap-1.5 py-2 px-2.5 sm:px-3 text-[color:var(--text-secondary)] no-underline text-[13px] font-medium rounded-lg transition-all duration-150 hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-primary)]"
-          >
-            <FiHome size={15} />
-            <span className="hidden sm:inline">Home</span>
+        <div className="flex items-center gap-1 sm:gap-2">
+          <Link to="/home" className={navItemClass("/home")}>
+            <FiHome size={16} strokeWidth={1.6} />
+            <span className="hidden sm:inline">Quizzes</span>
           </Link>
 
-          {/* Dashboard (Teachers) */}
           {isTeacher && (
-            <Link
-              to="/dashboard"
-              className="flex items-center gap-1.5 py-2 px-2.5 sm:px-3 text-[color:var(--text-secondary)] no-underline text-[13px] font-medium rounded-lg transition-all duration-150 hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-primary)]"
-            >
-              <FiGrid size={15} />
+            <Link to="/dashboard" className={navItemClass("/dashboard")}>
+              <FiGrid size={16} strokeWidth={1.6} />
               <span className="hidden sm:inline">Dashboard</span>
             </Link>
           )}
 
-          {/* Admin */}
           {isAdmin && (
-            <Link
-              to="/admin"
-              className="flex items-center gap-1.5 py-2 px-2.5 sm:px-3 text-[color:var(--text-secondary)] no-underline text-[13px] font-medium rounded-lg transition-all duration-150 hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-primary)]"
-            >
-              <FiShield size={15} />
+            <Link to="/admin" className={navItemClass("/admin")}>
+              <FiShield size={16} strokeWidth={1.6} />
               <span className="hidden sm:inline">Admin</span>
             </Link>
           )}
 
-          {/* Theme toggle */}
+          <div className="w-px h-5 bg-[color:var(--border)] mx-1 hidden sm:block" />
+
           <button
-            className="w-9 h-9 bg-transparent border border-[color:var(--border)] rounded-lg cursor-pointer text-[color:var(--text-secondary)] text-base flex items-center justify-center transition-all duration-150 hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-primary)]"
+            className="w-9 h-9 bg-transparent border border-[color:var(--border)] rounded-lg cursor-pointer text-[color:var(--text-secondary)] flex items-center justify-center transition-colors duration-150 hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-primary)]"
             onClick={toggleTheme}
-            title="Toggle theme"
+            title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+            aria-label="Toggle theme"
           >
-            {darkMode ? <FiSun size={15} /> : <FiMoon size={15} />}
+            {darkMode ? <FiSun size={16} strokeWidth={1.6} /> : <FiMoon size={16} strokeWidth={1.6} />}
           </button>
 
-          {/* Profile avatar */}
           {currentUser && (
             <button
-              className="flex items-center gap-2 py-1.5 px-2 sm:px-2.5 rounded-lg cursor-pointer transition-all duration-150 hover:bg-[color:var(--bg-hover)] bg-transparent border-none"
+              className="flex items-center gap-2 h-9 px-2 rounded-lg cursor-pointer transition-colors duration-150 hover:bg-[color:var(--bg-hover)] bg-transparent border-none"
               onClick={() => navigate("/profile")}
+              aria-label="Profile"
             >
-              <div className="w-[30px] h-[30px] bg-[color:var(--accent)] rounded-full flex items-center justify-center text-white font-semibold text-[13px] shrink-0">
+              <div className="w-7 h-7 bg-[color:var(--bg-hover)] border border-[color:var(--border)] rounded-full flex items-center justify-center text-[color:var(--text-primary)] font-medium text-xs shrink-0">
                 {currentUser.username?.charAt(0).toUpperCase()}
               </div>
-              <span className="hidden md:inline text-[color:var(--text-primary)] font-medium text-[13px]">
+              <span className="hidden md:inline text-[color:var(--text-primary)] font-medium text-sm">
                 {currentUser.username}
               </span>
             </button>
           )}
 
-          {/* Logout */}
           <button
-            className="flex items-center gap-1.5 py-2 px-2.5 sm:px-3 bg-transparent border border-[color:var(--border)] text-[color:var(--text-secondary)] rounded-lg font-medium text-[13px] cursor-pointer transition-all duration-150 hover:bg-[color:var(--danger-light)] hover:text-[color:var(--danger)] hover:border-[color:var(--danger)]"
+            className="flex items-center gap-2 h-9 px-3 bg-transparent border border-[color:var(--border)] text-[color:var(--text-secondary)] rounded-lg font-medium text-sm cursor-pointer transition-colors duration-150 hover:bg-[color:var(--danger-light)] hover:text-[color:var(--danger)] hover:border-[color:var(--danger)]"
             onClick={handleLogout}
           >
-            <FiLogOut size={14} />
-            <span className="hidden sm:inline">Logout</span>
+            <FiLogOut size={15} strokeWidth={1.6} />
+            <span className="hidden sm:inline">Log out</span>
           </button>
         </div>
       </div>
-    </motion.nav>
+    </nav>
   );
 };
 

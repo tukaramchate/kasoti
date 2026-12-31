@@ -1,63 +1,34 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../context/UserContext";
-import { motion } from "framer-motion";
-import { FiHome, FiArrowLeft } from "react-icons/fi";
+import { FiArrowLeft, FiHome } from "react-icons/fi";
+import BrandMark from "../../components/BrandMark";
 
 const NotFound = () => {
   const { user } = useAuth();
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[color:var(--bg-primary)] p-6 relative overflow-hidden">
-      {/* Background blobs */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-[-15%] left-[-10%] w-[45%] h-[45%] bg-[color:var(--accent)] rounded-full mix-blend-multiply filter blur-[130px] opacity-20 animate-blob" />
-        <div className="absolute bottom-[-15%] right-[-10%] w-[40%] h-[40%] bg-purple-500 rounded-full mix-blend-multiply filter blur-[110px] opacity-15 animate-blob animation-delay-2000" />
-      </div>
-
-      <div className="text-center max-w-md relative z-10">
-        {/* Animated 404 */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.5, y: -50 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={{ type: "spring", stiffness: 100, damping: 12, delay: 0.1 }}
-          className="text-[120px] md:text-[160px] font-extrabold leading-none mb-4 text-transparent bg-clip-text bg-gradient-to-r from-[color:var(--accent)] to-purple-500 select-none"
-          style={{ filter: "drop-shadow(0 0 40px rgba(var(--accent-rgb, 99, 102, 241), 0.3))" }}
-        >
+    <div className="min-h-screen flex flex-col items-center justify-center bg-[color:var(--bg-primary)] p-6">
+      <div className="max-w-sm w-full text-center">
+        <div className="flex justify-center mb-10">
+          <BrandMark />
+        </div>
+        <div className="font-mono text-[64px] font-medium leading-none text-[color:var(--text-primary)] tabular tracking-[-0.04em] mb-4">
           404
-        </motion.div>
-
-        <motion.h1
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3, duration: 0.5 }}
-          className="text-2xl md:text-3xl font-bold text-[color:var(--text-primary)] mb-3"
-        >
+        </div>
+        <h1 className="text-xl font-medium text-[color:var(--text-primary)] mb-2">
           Page not found
-        </motion.h1>
-
-        <motion.p
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4, duration: 0.5 }}
-          className="text-[color:var(--text-secondary)] mb-10 text-[16px] leading-relaxed"
+        </h1>
+        <p className="text-[color:var(--text-secondary)] mb-8 text-sm leading-relaxed">
+          The page you requested does not exist or has been moved.
+        </p>
+        <Link
+          to={user ? "/home" : "/"}
+          className="inline-flex items-center justify-center gap-2 h-10 px-5 bg-[color:var(--btn-primary-bg)] text-[color:var(--btn-primary-text)] rounded-lg font-medium text-sm no-underline transition-colors duration-150 hover:bg-[color:var(--btn-primary-bg-hover)]"
         >
-          The page you're looking for doesn't exist or has been moved.
-        </motion.p>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5, duration: 0.5 }}
-        >
-          <Link
-            to={user ? "/home" : "/"}
-            className="group inline-flex items-center justify-center gap-2 px-8 py-4 bg-gradient-to-r from-[color:var(--accent)] to-purple-600 text-white rounded-xl font-semibold text-[15px] no-underline transition-all duration-300 hover:shadow-glow hover:-translate-y-1"
-          >
-            {user ? <FiHome className="group-hover:scale-110 transition-transform" /> : <FiArrowLeft className="group-hover:-translate-x-1 transition-transform" />}
-            {user ? "Go to Home" : "Back to Landing"}
-          </Link>
-        </motion.div>
+          {user ? <FiHome size={15} strokeWidth={1.6} /> : <FiArrowLeft size={15} strokeWidth={1.6} />}
+          {user ? "Back to quizzes" : "Back to home"}
+        </Link>
       </div>
     </div>
   );

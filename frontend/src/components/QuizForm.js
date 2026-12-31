@@ -423,11 +423,11 @@ const QuizForm = ({
     <form onSubmit={handleSubmit} className="flex flex-col gap-5">
       {/* Quiz Details */}
       <div className="bg-[color:var(--bg-card)] border border-[color:var(--border)] rounded-xl p-6 max-sm:p-4">
-        <h2 className="text-base font-semibold text-[color:var(--text-primary)] mb-[18px] flex items-center gap-2">
-          📝 Quiz Details
+        <h2 className="text-base font-medium text-[color:var(--text-primary)] mb-4 flex items-center gap-2">
+          Quiz details
           {showStatus && status && (
-            <span className={`ml-3 text-xs py-1 px-2.5 rounded-full ${status === "PUBLISHED" ? "bg-[color:var(--success-light)] text-[color:var(--success)]" : "bg-[color:var(--bg-hover)] text-[color:var(--text-secondary)]"}`}>
-              {status}
+            <span className={`ml-2 text-xs py-0.5 px-2 rounded-md font-medium ${status === "PUBLISHED" ? "bg-[color:var(--success-light)] text-[color:var(--success)]" : "bg-[color:var(--bg-hover)] text-[color:var(--text-secondary)]"}`}>
+              {status.charAt(0) + status.slice(1).toLowerCase()}
             </span>
           )}
         </h2>
@@ -500,7 +500,7 @@ const QuizForm = ({
 
       {/* Quiz Settings */}
       <div className="bg-[color:var(--bg-card)] border border-[color:var(--border)] rounded-xl p-6 max-sm:p-4">
-        <h2 className="text-base font-semibold text-[color:var(--text-primary)] mb-[18px] flex items-center gap-2">⚙️ Quiz Settings</h2>
+        <h2 className="text-base font-medium text-[color:var(--text-primary)] mb-4 flex items-center gap-2">Settings</h2>
 
         <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3.5 max-sm:grid-cols-1">
           <div>
@@ -542,8 +542,8 @@ const QuizForm = ({
 
       {/* Questions */}
       <div className="bg-[color:var(--bg-card)] border border-[color:var(--border)] rounded-xl p-6 max-sm:p-4">
-        <h2 className="text-base font-semibold text-[color:var(--text-primary)] mb-[18px] flex items-center gap-2">
-          ❓ Questions ({questions.length})
+        <h2 className="text-base font-medium text-[color:var(--text-primary)] mb-4 flex items-center gap-2">
+          Questions <span className="font-mono text-xs text-[color:var(--text-muted)] tabular">{questions.length}</span>
         </h2>
 
         {questions.map((question, qIndex) => (
@@ -560,18 +560,18 @@ const QuizForm = ({
 
         <div className="flex flex-wrap gap-2">
           {[
-            { type: "MCQ", label: "MCQ", icon: "○" },
-            { type: "MSQ", label: "Multi-Select", icon: "☑" },
-            { type: "TRUE_FALSE", label: "True / False", icon: "T/F" },
-            { type: "DESCRIPTIVE", label: "Descriptive", icon: "✎" },
+            { type: "MCQ", label: "MCQ" },
+            { type: "MSQ", label: "Multi-select" },
+            { type: "TRUE_FALSE", label: "True / false" },
+            { type: "DESCRIPTIVE", label: "Descriptive" },
           ].map((item) => (
             <button
               key={item.type}
               type="button"
-              className="flex items-center justify-center gap-1.5 flex-1 min-w-[140px] py-3 bg-[color:var(--accent-light)] text-[color:var(--accent)] border-[1.5px] border-dashed border-[color:var(--accent-subtle)] rounded-lg font-inherit text-[13px] font-medium cursor-pointer transition-all hover:bg-[color:var(--accent)] hover:text-white hover:border-[color:var(--accent)] hover:border-solid"
+              className="flex items-center justify-center gap-1.5 flex-1 min-w-[140px] h-10 bg-transparent text-[color:var(--text-primary)] border border-dashed border-[color:var(--border)] rounded-lg font-inherit text-[13px] font-medium cursor-pointer transition-colors duration-150 hover:bg-[color:var(--bg-hover)] hover:border-[color:var(--text-muted)]"
               onClick={() => addQuestion(item.type)}
             >
-              <FiPlus /> <span className="mr-0.5">{item.icon}</span> {item.label}
+              <FiPlus size={14} strokeWidth={1.6} /> {item.label}
             </button>
           ))}
         </div>

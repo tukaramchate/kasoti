@@ -64,26 +64,25 @@ const FullScreenGuard = ({ enabled, onAutoSubmit, children }) => {
   if (!hasEnteredOnce) {
     return (
       <div className="min-h-screen bg-[color:var(--bg-primary)] flex items-center justify-center p-6">
-        <div className="w-full max-w-md bg-[color:var(--bg-card)] border border-[color:var(--border)] rounded-2xl p-8 text-center shadow-lg">
-          <div className="w-16 h-16 mx-auto mb-5 rounded-2xl bg-[color:var(--accent-light)] flex items-center justify-center">
-            <FiMaximize className="text-[color:var(--accent)]" size={28} />
+        <div className="w-full max-w-md bg-[color:var(--bg-card)] border border-[color:var(--border)] rounded-2xl p-8 text-center shadow-soft">
+          <div className="w-12 h-12 mx-auto mb-5 rounded-xl bg-[color:var(--accent-light)] flex items-center justify-center">
+            <FiMaximize className="text-[color:var(--accent)]" size={22} strokeWidth={1.6} />
           </div>
-          <h2 className="text-xl font-bold text-[color:var(--text-primary)] mb-2">
-            Full Screen Required
+          <h2 className="text-xl font-medium text-[color:var(--text-primary)] mb-2">
+            Full screen required
           </h2>
           <p className="text-sm text-[color:var(--text-secondary)] mb-2 leading-relaxed">
-            This quiz must be taken in full-screen mode to ensure a fair testing environment.
+            This quiz must be taken in full-screen mode.
           </p>
           <p className="text-xs text-[color:var(--text-muted)] mb-6">
-            Exiting full screen during the quiz will count as a violation.
-            After {MAX_VIOLATIONS} violations, your quiz will be auto-submitted.
+            Exiting full screen counts as a violation. After {MAX_VIOLATIONS} violations, your quiz is submitted automatically.
           </p>
           <button
             onClick={handleEnterFullScreen}
-            className="w-full py-3 bg-[color:var(--accent)] hover:bg-[color:var(--accent-hover)] text-white rounded-xl font-semibold text-sm cursor-pointer transition-all hover:shadow-glow hover:-translate-y-0.5 flex items-center justify-center gap-2"
+            className="w-full h-11 bg-[color:var(--btn-primary-bg)] hover:bg-[color:var(--btn-primary-bg-hover)] text-[color:var(--btn-primary-text)] border-none rounded-lg font-medium text-sm cursor-pointer transition-colors duration-150 flex items-center justify-center gap-2"
           >
-            <FiMaximize size={16} />
-            Enter Full Screen & Start Quiz
+            <FiMaximize size={15} strokeWidth={1.6} />
+            Enter full screen and start
           </button>
           {showUnsupportedWarning && (
             <p className="mt-4 text-xs text-[color:var(--warning)] flex items-center gap-1 justify-center">
@@ -105,14 +104,18 @@ const FullScreenGuard = ({ enabled, onAutoSubmit, children }) => {
         </div>
 
         {/* Overlay */}
-        <div className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-sm flex items-center justify-center p-6">
-          <div className="w-full max-w-md bg-[color:var(--bg-card)] border border-[color:var(--danger)] rounded-2xl p-8 text-center shadow-2xl">
+        <div className="fixed inset-0 z-[9999] bg-black/60 flex items-center justify-center p-6">
+          <div className="w-full max-w-md bg-[color:var(--bg-card)] border border-[color:var(--danger)] rounded-2xl p-8 text-center shadow-float">
+            <p className="text-sm font-medium text-[color:var(--text-primary)] mb-1">Full screen exited</p>
+            <p className="text-xs text-[color:var(--text-secondary)] mb-5 font-mono tabular">
+              Violation {violations} of {MAX_VIOLATIONS}
+            </p>
             <button
               onClick={handleReEnterFullScreen}
-              className="w-full py-3 bg-[color:var(--accent)] hover:bg-[color:var(--accent-hover)] text-white rounded-xl font-semibold text-sm cursor-pointer transition-all hover:shadow-glow hover:-translate-y-0.5 flex items-center justify-center gap-2"
+              className="w-full h-11 bg-[color:var(--btn-primary-bg)] hover:bg-[color:var(--btn-primary-bg-hover)] text-[color:var(--btn-primary-text)] border-none rounded-lg font-medium text-sm cursor-pointer transition-colors duration-150 flex items-center justify-center gap-2"
             >
-              <FiMaximize size={16} />
-              Return to Full Screen
+              <FiMaximize size={15} strokeWidth={1.6} />
+              Return to full screen
             </button>
           </div>
         </div>

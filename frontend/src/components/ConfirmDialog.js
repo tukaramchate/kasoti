@@ -5,32 +5,30 @@ const ConfirmDialog = ({ open, title, message, confirmText = "Confirm", cancelTe
   if (!open) return null;
 
   const confirmBtnClass = variant === "danger"
-    ? "py-2.5 px-5 bg-[color:var(--danger)] text-white border-none rounded-lg text-[13px] font-medium cursor-pointer transition-all hover:opacity-90"
-    : "py-2.5 px-5 bg-[color:var(--accent)] text-white border-none rounded-lg text-[13px] font-medium cursor-pointer transition-all hover:bg-[color:var(--accent-hover)]";
+    ? "h-10 px-4 bg-[color:var(--danger)] text-white border-none rounded-lg text-sm font-medium cursor-pointer transition-opacity duration-150 hover:opacity-90"
+    : "h-10 px-4 bg-[color:var(--btn-primary-bg)] text-[color:var(--btn-primary-text)] border-none rounded-lg text-sm font-medium cursor-pointer transition-colors duration-150 hover:bg-[color:var(--btn-primary-bg-hover)]";
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4" onClick={onCancel}>
-      {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
+      <div className="absolute inset-0 bg-black/50" />
 
-      {/* Dialog */}
       <div
-        className="relative bg-[color:var(--bg-card)] border border-[color:var(--border)] rounded-xl p-6 w-full max-w-sm shadow-xl animate-fade-in"
+        className="relative bg-[color:var(--bg-card)] border border-[color:var(--border)] rounded-xl p-6 w-full max-w-sm shadow-float animate-fade-in"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start gap-3 mb-4">
-          <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 text-lg ${variant === "danger" ? "bg-[color:var(--danger-light)] text-[color:var(--danger)]" : "bg-[color:var(--accent-light)] text-[color:var(--accent)]"}`}>
-            <FiAlertTriangle />
+        <div className="flex items-start gap-3 mb-5">
+          <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${variant === "danger" ? "bg-[color:var(--danger-light)] text-[color:var(--danger)]" : "bg-[color:var(--accent-light)] text-[color:var(--accent)]"}`}>
+            <FiAlertTriangle size={16} strokeWidth={1.6} />
           </div>
-          <div>
-            <h3 className="text-base font-semibold text-[color:var(--text-primary)] mb-1">{title}</h3>
+          <div className="min-w-0">
+            <h3 className="text-base font-medium text-[color:var(--text-primary)] mb-1">{title}</h3>
             <p className="text-sm text-[color:var(--text-secondary)] leading-relaxed">{message}</p>
           </div>
         </div>
 
-        <div className="flex justify-end gap-2.5 pt-2">
+        <div className="flex justify-end gap-2">
           <button
-            className="py-2.5 px-5 bg-[color:var(--bg-hover)] text-[color:var(--text-secondary)] border border-[color:var(--border)] rounded-lg text-[13px] font-medium cursor-pointer transition-all hover:text-[color:var(--text-primary)]"
+            className="h-10 px-4 bg-transparent text-[color:var(--text-primary)] border border-[color:var(--border)] rounded-lg text-sm font-medium cursor-pointer transition-colors duration-150 hover:bg-[color:var(--bg-hover)]"
             onClick={onCancel}
           >
             {cancelText}
